@@ -1,4 +1,4 @@
-// v2.2.0 周报图测试：7天汇总 + Canvas绘制mock + 分享接线
+// v2.3.0 周报图测试：7天汇总 + Canvas绘制mock + 分享接线
 const fs=require("fs"),assert=require("assert");
 const html=fs.readFileSync(__dirname+"/app/src/main/assets/index.html","utf8");
 const manifest=fs.readFileSync(__dirname+"/app/src/main/AndroidManifest.xml","utf8");
@@ -42,7 +42,7 @@ for(const s of ["营养记录 · 周报","日均热量","每日热量","体重",
 assert(rects>=3);console.log("canvas ok");
 // wiring + version + native share
 for(const s of ["周报图（近 7 天）","generateWeeklyReport()","shareWeeklyReport()","renderWeeklySummary(records,date)","AndroidBridge.shareImage","weeklyImg"])assert(html.includes(s),"missing "+s);
-assert(html.includes('const APP_VERSION="2.2.0"'));assert(manifest.includes('android:versionCode="17"'));assert(manifest.includes('android:versionName="2.2.0"'));
+assert(html.includes('const APP_VERSION="2.3.0"'));assert(manifest.includes('android:versionCode="18"'));assert(manifest.includes('android:versionName="2.3.0"'));
 assert(main.includes("public void shareImage"));assert(main.includes("Intent.ACTION_SEND"));assert(main.includes('"image/png"'));
 assert(provider.includes('"share"'));assert(provider.includes('"image/png"'));assert(provider.includes('endsWith(".png")'));
 console.log("wiring ok");console.log("ALL PASS");

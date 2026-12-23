@@ -75,7 +75,7 @@ for (const fn of ["saveGoals()", "saveSettings()", "acctRegister()", "acctVerify
 // 进设置先回目录；没 Key 拍照直达 AI 页
 assert(script.includes('if(t==="settings")closeSettingsPage();'));
 assert(script.includes('showTab("settings");openSettingsPage("ai");'));
-assert(html.includes('const APP_VERSION="2.2.0"'), "APP_VERSION not 2.2.0");
-assert(html.includes("v2.2.0"), "version label not 2.2.0");
+assert(html.includes('const APP_VERSION="2.3.0"'), "APP_VERSION not 2.3.0");
+assert(html.includes("v2.3.0"), "version label not 2.3.0");
 console.log("wiring ok");
 console.log("ALL PASS");

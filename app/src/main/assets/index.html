@@ -107,6 +107,13 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
     <p class="msg">扫食品包装条码后联网查询 Open Food Facts 公开食品库，按食用量换算预填，核对后保存；查不到会转手动填写。照片只在本机解码，不上传。</p>
     <div class="msg" id="photoMsg"></div><div class="msg" id="barcodeMsg"></div></div>
   <div class="card"><h2>常用收藏</h2><div id="favList"></div><div class="msg" id="favMsg"></div></div>
+  <div class="card"><h2>历史搜索与复制昨天</h2>
+    <label>按名称搜索历史记录</label><input id="histQuery" placeholder="如：早餐 / 咖啡 / 米饭" oninput="renderHistorySearch()">
+    <div id="histResults"><p class="msg">输入名称搜索以前记过的餐食、水、咖啡、酒，点「再记一遍」复制到看板所选日期（保留原时间）。</p></div>
+    <div class="msg" id="histMsg"></div>
+    <h2 style="margin-top:14px">复制昨天</h2><div id="copyYesterdayList"></div>
+    <button style="width:100%;margin-top:8px" onclick="copyYesterday()">复制勾选记录到所选日期</button>
+    <div class="msg" id="copyMsg"></div></div>
   <div class="card"><h2>当日记录</h2><div id="recList"></div></div>
   <div class="card"><h2>近 7 天趋势（热量 / 蛋白质）</h2><div class="bar" id="trend"></div></div>
   <div class="card"><h2>周报图（近 7 天）</h2><div id="weeklySummary"></div>
@@ -235,7 +242,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v2.2.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v2.3.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -369,6 +376,44 @@ function makeRecordFromFavorite(fav,date,time,now){
   if(!fav||fav.type!=="favorite")return null;
   return {id:now,type:fav.baseType||"meal",name:fav.name,date:date,time:time,
     nutrients:Object.assign({},fav.nutrients||{}),updatedAt:now};
+}
+
+const COPYABLE_TYPES=["meal","water","coffee","alcohol"];
+function searchHistory(records,query,limit){
+  const q=String(query||"").trim().toLowerCase();
+  if(!q)return [];
+  const lim=(limit===undefined||limit===null)?20:Math.max(0,Number(limit)||0);
+  return (records||[])
+    .filter(r=>r&&COPYABLE_TYPES.includes(r.type)&&r.name&&String(r.name).toLowerCase().includes(q))
+    .sort((a,b)=>{
+      const da=(a.date||"")+" "+(a.time||""),db=(b.date||"")+" "+(b.time||"");
+      if(da!==db)return da<db?1:-1;
+      return (b.updatedAt||0)-(a.updatedAt||0);
+    })
+    .slice(0,lim);
+}
+function copyableDayRecords(records,date){
+  return (records||[])
+    .filter(r=>r&&r.date===date&&COPYABLE_TYPES.includes(r.type))
+    .sort((a,b)=>(a.time||"").localeCompare(b.time||"")||((a.updatedAt||0)-(b.updatedAt||0)));
+}
+function makeCopiedRecord(rec,targetDate,id,now){
+  if(!rec||!COPYABLE_TYPES.includes(rec.type)||!targetDate)return null;
+  return {id:id,type:rec.type,name:rec.name,date:targetDate,time:rec.time||"",
+    nutrients:Object.assign({},rec.nutrients||{}),updatedAt:now};
+}
+function copyDayRecords(records,sourceDate,targetDate,selectedIds,now){
+  const list=(records||[]).slice();
+  if(!sourceDate||!targetDate||sourceDate===targetDate)return {records:list,copied:[]};
+  const sel=(selectedIds===null||selectedIds===undefined)?null:new Set(selectedIds.map(Number));
+  const src=copyableDayRecords(records,sourceDate)
+    .filter(r=>!sel||sel.has(Number(r.id)));
+  const copied=[];
+  src.forEach(r=>{
+    const rec=makeCopiedRecord(r,targetDate,uniqueId(list.concat(copied),now),now);
+    if(rec)copied.push(rec);
+  });
+  return {records:list.concat(copied),copied:copied};
 }
 
 function dateOffsetStr(dateStr,offset){
@@ -551,6 +596,7 @@ function render(){
     <button class="danger small" onclick="deleteRecord(${r.id})">删除</button></div></div>`;
   }).join(""):'<p class="msg">这一天还没有记录。</p>';
   renderFavorites(records);
+  renderCopyYesterday(records,date);
   renderWeeklySummary(records,date);
   renderWeight(records,date);
   document.getElementById("allNutrients").innerHTML=NUTRIENTS.map(([k,l,u])=>
@@ -694,6 +740,62 @@ function recordFavoriteAgain(id){
 function deleteFavorite(id){
   if(!confirm("删除这个收藏？已记的记录不受影响。"))return;
   addTombstone(id);store(load().filter(r=>r.id!==id));render();
+}
+
+function historyResultHtml(r){
+  const n=r.nutrients||{};
+  return `<div class="rec"><div class="t">${escapeHtml(r.name||TYPE_NAME[r.type]||"记录")}</div>
+  <div class="m">${r.date||""} ${r.time||""} · ${TYPE_NAME[r.type]||r.type} · ${fmt(n.kcal)} 千卡 · 蛋白 ${fmt(n.protein_g)} 克 · 水 ${fmt(n.water_ml)} 毫升</div>
+  <div class="ops"><button class="small" onclick="recordHistoryAgain(${r.id})">再记一遍</button></div></div>`;
+}
+function renderHistorySearch(){
+  const el=document.getElementById("histResults");if(!el)return;
+  const q=document.getElementById("histQuery").value;
+  if(!String(q||"").trim()){
+    el.innerHTML='<p class="msg">输入名称搜索以前记过的餐食、水、咖啡、酒，点「再记一遍」复制到看板所选日期（保留原时间）。</p>';
+    return;
+  }
+  const hits=searchHistory(load(),q,20);
+  el.innerHTML=hits.length?hits.map(historyResultHtml).join("")
+    :'<p class="msg">没搜到名称包含「'+escapeHtml(String(q).trim())+'」的历史记录。</p>';
+}
+function recordHistoryAgain(id){
+  const rec=load().find(x=>x.id===id);if(!rec)return;
+  const date=document.getElementById("datePick").value||todayStr();
+  const copied=makeCopiedRecord(rec,date,uniqueId(load(),Date.now()),Date.now());
+  if(!copied)return;
+  const records=load();records.push(copied);store(records);render();
+  document.getElementById("histMsg").textContent="已再记一遍："+copied.name+"（"+copied.date+" "+copied.time+"）。";
+}
+function renderCopyYesterday(records,date){
+  const el=document.getElementById("copyYesterdayList");if(!el)return;
+  const srcDate=dateOffsetStr(date,-1);
+  const items=copyableDayRecords(records,srcDate);
+  if(!items.length){
+    el.innerHTML='<p class="msg">'+srcDate+' 没有可复制的餐食、水、咖啡或酒记录。</p>';
+    return;
+  }
+  el.innerHTML='<p class="msg">'+srcDate+' 共 '+items.length+' 条，默认全选，可取消勾选不需要的，复制到 '+date+'（保留原时间）：</p>'+
+    items.map(r=>{
+      const n=r.nutrients||{};
+      return `<label style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--hair);color:var(--text);font-size:14px">
+      <input type="checkbox" class="copyYestCheck" value="${r.id}" checked style="width:auto;margin-top:3px">
+      <span><b>${escapeHtml(r.name||TYPE_NAME[r.type]||"记录")}</b> · ${r.time||""} · ${TYPE_NAME[r.type]||r.type} · ${fmt(n.kcal)} 千卡 · 蛋白 ${fmt(n.protein_g)} 克 · 水 ${fmt(n.water_ml)} 毫升</span></label>`;
+    }).join("");
+}
+function copyYesterday(){
+  const date=document.getElementById("datePick").value||todayStr();
+  const srcDate=dateOffsetStr(date,-1);
+  const boxes=document.querySelectorAll(".copyYestCheck");
+  const selected=[];
+  boxes.forEach(b=>{if(b.checked)selected.push(Number(b.value))});
+  const msg=document.getElementById("copyMsg");
+  if(!selected.length){msg.textContent="没有勾选要复制的记录。";return}
+  if(!confirm("把 "+srcDate+" 勾选的 "+selected.length+" 条记录复制到 "+date+"？"))return;
+  const res=copyDayRecords(load(),srcDate,date,selected,Date.now());
+  if(!res.copied.length){msg.textContent="没有可复制的记录。";return}
+  store(res.records);render();
+  document.getElementById("copyMsg").textContent="已复制 "+res.copied.length+" 条记录到 "+date+"。";
 }
 function copyText(t){
   if(window.AndroidBridge&&AndroidBridge.copyText){AndroidBridge.copyText(t);return}
@@ -1375,7 +1477,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="2.2.0";
+const APP_VERSION="2.3.0";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
