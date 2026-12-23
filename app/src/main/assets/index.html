@@ -87,9 +87,14 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <label>视觉模型名</label><input id="sModel" placeholder="如 xing-vl2.0（以你的平台为准）">
     <button style="width:100%" onclick="saveSettings()">保存设置</button>
     <div class="msg" id="setMsg"></div></div>
-  <div class="card"><h2>自动同步到 Muse（GitHub 私有仓库）</h2>
-    <p class="msg">记录新增/编辑/删除后自动推送到你的 GitHub 私有仓库，Muse 侧定时拉取合并。Token 只保存在本机，不进源码。建议用 Fine-grained token，只授权同步仓库的 Contents 读写。</p>
-    <label>GitHub 用户名</label><input id="gOwner" placeholder="如 luxu020514">
+  <div class="card"><h2>自动同步（你自己的 GitHub 私有仓库）</h2>
+    <p class="msg">每位用户用自己的 GitHub 账号同步，数据只进你自己的私有仓库，不会传给开发者或其他用户。记录新增/编辑/删除后自动推送，打开 App 时自动拉取合并。</p>
+    <p class="msg"><b>新手向导（约 3 分钟）：</b></p>
+    <p class="msg">1. 打开 github.com 登录你自己的账号，点右上角 + → New repository，新建仓库，名字建议填 <b>nutrition-data</b>，必须选 <b>Private（私有）</b>，创建即可（不用加任何文件）。</p>
+    <p class="msg">2. 生成令牌：GitHub 头像 → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token；Repository access 选 Only select repositories，只勾刚建的 nutrition-data；Permissions 里把 Contents 设为 Read and write；生成后立刻复制令牌（只显示一次）。</p>
+    <p class="msg">3. 回到这里，填你的 GitHub 用户名、仓库名 nutrition-data、刚复制的 Token，勾选「开启自动同步」，点保存，再点「立即同步」验证。</p>
+    <p class="msg">多台设备同步：每台设备都填同一个你自己的仓库和 Token 即可互相同步。不要填别人的仓库或 Token，否则你的记录会写进别人的仓库、别人的记录也会同步到你这里。Token 只保存在本机，不要发给任何人。</p>
+    <label>GitHub 用户名</label><input id="gOwner" placeholder="填你自己的 GitHub 用户名">
     <label>私有仓库名</label><input id="gRepo" placeholder="如 nutrition-data（私有）">
     <label>文件路径</label><input id="gPath" placeholder="records.json">
     <label>GitHub Token</label><input id="gToken" type="password" placeholder="填你自己的 Token">
@@ -102,7 +107,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <textarea id="ioText" rows="6" placeholder="粘贴 JSON 到这里导入，或点导出生成"></textarea>
     <div class="two"><button onclick="exportJSON()">导出（复制）</button><button class="ghost" onclick="importJSON()">导入</button></div>
     <div class="msg" id="ioMsg"></div></div>
-  <div class="card"><h2>关于</h2><p class="msg">营养记录 v1.1.0，数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p></div>
+  <div class="card"><h2>关于</h2><p class="msg">营养记录 v1.2.0，数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p></div>
 </section>
 </main>
 <nav>

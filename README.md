@@ -3,7 +3,7 @@
 一个简体中文的安卓营养记录 App：记录餐食、水、咖啡、酒，看每日营养看板。数据保存在本机，离线可用。
 
 - 应用名：营养记录
-- 版本：v1.1.0（versionCode 2）
+- 版本：v1.2.0（versionCode 3）
 - 包名：`com.luxu.nutrition`
 - 最低安卓版本：7.0（API 24）
 
@@ -17,7 +17,18 @@
 
 ## 安装
 
-到 [Releases](../../releases) 下载 `nutrition-tracker-v1.1.0.apk`，在安卓手机上打开安装。系统若提示未知来源，允许本次安装即可。自签名包，未上架应用商店。
+到 [Releases](../../releases) 下载 `nutrition-tracker-v1.2.0.apk`，在安卓手机上打开安装。系统若提示未知来源，允许本次安装即可。自签名包，未上架应用商店。
+
+## 给其他用户：开启自己的同步
+
+同步不需要开发者服务器：每位用户用自己的 GitHub 账号和私有仓库同步，数据只进你自己的私有仓库，不会传给开发者或其他用户。不开启同步也能离线使用。
+
+1. **建私有仓库**：打开 [github.com](https://github.com) 登录你自己的账号，点右上角 **+ → New repository**，仓库名建议填 `nutrition-data`，可见性必须选 **Private（私有）**，点 Create repository（不用添加任何文件）。
+2. **生成令牌**：点 GitHub 头像 → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**。Repository access 选 **Only select repositories**，只勾刚建的 `nutrition-data`；Permissions 里把 **Contents** 设为 **Read and write**；生成后立刻复制令牌（只显示一次，过期后需重新生成）。
+3. **在 App 里填写**：打开营养记录 → 设置 → 自动同步，填你的 GitHub 用户名、仓库名 `nutrition-data`、文件路径保持 `records.json`、粘贴刚复制的 Token，勾选「开启自动同步」，点「保存同步设置」，再点「立即同步」验证。之后记录新增/编辑/删除会自动推送，打开 App 会自动拉取合并。
+4. **多设备同步**：每台设备都填同一个你自己的仓库和 Token 即可互相同步；同一条记录以更新时间较新者为准，删除也会同步。
+
+注意：不要填别人的仓库或 Token，否则你的记录会写进别人的仓库、别人的记录也会同步到你这里。Token 只保存在你的手机本机，不要发给任何人，也不要提交到任何公开仓库。
 
 ## JSON 格式
 
@@ -38,7 +49,7 @@
 ```bash
 export JAVA_HOME=/path/to/jdk17
 export ANDROID_HOME=/path/to/android-sdk
-./build.sh seed-public.json nutrition-tracker-v1.1.0.apk
+./build.sh seed-public.json nutrition-tracker-v1.2.0.apk
 ```
 
 `build.sh` 第一个参数是初始数据 JSON（公开版为空数组），第二个参数是输出 APK 路径。签名 keystore 默认生成在 `~/workspace/android-toolchain/nutrition.keystore`，可用环境变量 `KEYSTORE` 指定；keystore 不入库。
