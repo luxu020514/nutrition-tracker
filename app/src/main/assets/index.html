@@ -69,6 +69,11 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
 .weight-chart circle{fill:#1b7a43}
 .weight-chart .target-line{stroke:#d9534f;stroke-width:1.5;stroke-dasharray:5 4}
 .weight-chart text{font-size:11px;fill:#5a7263}
+.fav-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fav{border:1px solid #e3eee5;border-radius:12px;padding:12px}
+.fav .t{font-weight:700}
+.fav .m{font-size:13px;color:#5a7263;margin:3px 0 8px}
+.fav .ops{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -84,6 +89,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <button style="width:100%;margin-top:10px" onclick="photoRecognize()">📷 拍照识别</button>
     <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden" onchange="onPhoto(this)">
     <div class="msg" id="photoMsg"></div></div>
+  <div class="card"><h2>常用收藏</h2><div id="favList"></div><div class="msg" id="favMsg"></div></div>
   <div class="card"><h2>当日记录</h2><div id="recList"></div></div>
   <div class="card"><h2>近 7 天趋势（热量 / 蛋白质）</h2><div class="bar" id="trend"></div></div>
   <div class="card"><h2>体重趋势（近 30 天）</h2><div id="weightSummary"></div><div id="weightChart"></div>
@@ -157,7 +163,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <div class="two"><button onclick="exportJSON()">导出（复制）</button><button class="ghost" onclick="importJSON()">导入</button></div>
     <div class="msg" id="ioMsg"></div></div>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v1.6.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v1.7.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -265,7 +271,33 @@ function weightChartSvg(window30,targetKg){
     `<text x="${padL}" y="${H-6}">${first.date.slice(5)}</text>`+
     `<text x="${W-padR-34}" y="${H-6}">${last.date.slice(5)}</text></svg>`;
 }
-const TYPE_NAME={meal:"餐食",water:"水",coffee:"咖啡",alcohol:"酒",weight:"体重"};
+function favoriteEntries(records){
+  return (records||[]).filter(r=>r&&r.type==="favorite"&&r.name)
+    .sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+}
+function makeFavoriteRecord(rec,now){
+  if(!rec||!rec.name||rec.type==="weight"||rec.type==="favorite")return null;
+  return {id:now,type:"favorite",baseType:rec.type||"meal",name:rec.name,
+    date:"",time:"",nutrients:Object.assign({},rec.nutrients||{}),updatedAt:now};
+}
+function upsertFavorite(records,rec,now){
+  const fav=makeFavoriteRecord(rec,now);if(!fav)return null;
+  const list=(records||[]).slice();
+  const i=list.findIndex(r=>r.type==="favorite"&&r.name===fav.name&&r.baseType===fav.baseType);
+  if(i>=0){fav.id=list[i].id;list[i]=fav}else list.push(fav);
+  return {records:list,favorite:fav,updated:i>=0};
+}
+function uniqueId(records,now){
+  let id=now;const ids=new Set((records||[]).map(r=>r.id));
+  while(ids.has(id))id++;
+  return id;
+}
+function makeRecordFromFavorite(fav,date,time,now){
+  if(!fav||fav.type!=="favorite")return null;
+  return {id:now,type:fav.baseType||"meal",name:fav.name,date:date,time:time,
+    nutrients:Object.assign({},fav.nutrients||{}),updatedAt:now};
+}
+const TYPE_NAME={meal:"餐食",water:"水",coffee:"咖啡",alcohol:"酒",weight:"体重",favorite:"收藏"};
 const LS_KEY="nutrition_records_v1", LS_SET="nutrition_settings_v1";
 let editId=null;
 
@@ -281,7 +313,7 @@ function nowTime(){const d=new Date();return String(d.getHours()).padStart(2,"0"
 function fmt(v){if(v===undefined||v===null||v==="")return"0";const n=Number(v);return Number.isInteger(n)?String(n):String(Math.round(n*100)/100)}
 function sumDay(records,date){
   const s={};NUTRIENTS.forEach(([k])=>s[k]=0);
-  records.filter(r=>r.date===date).forEach(r=>{NUTRIENTS.forEach(([k])=>{const v=Number((r.nutrients||{})[k]);if(!isNaN(v))s[k]+=v})});
+  records.filter(r=>r.date===date&&r.type!=="favorite").forEach(r=>{NUTRIENTS.forEach(([k])=>{const v=Number((r.nutrients||{})[k]);if(!isNaN(v))s[k]+=v})});
   return s;
 }
 function showTab(t){
@@ -302,15 +334,17 @@ function render(){
   const grid=[["protein_g","蛋白质(克)"],["carbs_g","碳水(克)"],["fat_g","脂肪(克)"],["water_ml","水分(毫升)"],["caffeine_mg","咖啡因(毫克)"],["alcohol_drinks","酒精(杯)"]];
   document.getElementById("sumGrid").innerHTML=grid.map(([k,l])=>`<div class="stat"><b>${fmt(s[k])}</b><span>${l}</span></div>`).join("");
   renderGoals(s);
-  const day=records.filter(r=>r.date===date&&r.type!=="weight").sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  const day=records.filter(r=>r.date===date&&r.type!=="weight"&&r.type!=="favorite").sort((a,b)=>(a.time||"").localeCompare(b.time||""));
   document.getElementById("recList").innerHTML=day.length?day.map(r=>{
     const n=r.nutrients||{};
     return `<div class="rec"><div class="t">${escapeHtml(r.name||TYPE_NAME[r.type]||"记录")}</div>
     <div class="m">${TYPE_NAME[r.type]||r.type} · ${r.time||""} · ${fmt(n.kcal)} 千卡 · 蛋白 ${fmt(n.protein_g)} 克 · 水 ${fmt(n.water_ml)} 毫升</div>
     <div class="ops"><button class="ghost small" onclick="editRecord(${r.id})">编辑</button>
+    <button class="ghost small" onclick="addFavorite(${r.id})">☆ 收藏</button>
     <button class="ghost small" onclick="copyRecordJSON(${r.id})">复制入账 JSON</button>
     <button class="danger small" onclick="deleteRecord(${r.id})">删除</button></div></div>`;
   }).join(""):'<p class="msg">这一天还没有记录。</p>';
+  renderFavorites(records);
   renderWeight(records,date);
   document.getElementById("allNutrients").innerHTML=NUTRIENTS.map(([k,l,u])=>
     `<div class="row"><span>${l}</span><span class="v">${fmt(s[k])} ${u}</span></div>`).join("");
@@ -423,6 +457,34 @@ function editRecord(id){
 }
 function deleteRecord(id){
   if(!confirm("删除这条记录？"))return;
+  addTombstone(id);store(load().filter(r=>r.id!==id));render();
+}
+function renderFavorites(records){
+  const el=document.getElementById("favList");if(!el)return;
+  const favs=favoriteEntries(records);
+  el.innerHTML=favs.length?'<div class="fav-grid">'+favs.map(r=>{
+    const n=r.nutrients||{};
+    return `<div class="fav"><div class="t">${escapeHtml(r.name)}</div>
+    <div class="m">${TYPE_NAME[r.baseType]||"餐食"} · ${fmt(n.kcal)} 千卡 · 蛋白 ${fmt(n.protein_g)} 克 · 水 ${fmt(n.water_ml)} 毫升</div>
+    <div class="ops"><button class="small" onclick="recordFavoriteAgain(${r.id})">再记一遍</button>
+    <button class="danger small" onclick="deleteFavorite(${r.id})">删除</button></div></div>`;
+  }).join("")+"</div>":'<p class="msg">还没有收藏。在当日记录点「☆ 收藏」，常吃常喝的就能一键再记一遍。</p>';
+}
+function addFavorite(id){
+  const rec=load().find(x=>x.id===id);if(!rec)return;
+  const res=upsertFavorite(load(),rec,uniqueId(load(),Date.now()));if(!res)return;
+  store(res.records);render();
+  document.getElementById("favMsg").textContent=(res.updated?"已更新收藏：":"已收藏：")+res.favorite.name+"。点「再记一遍」即可按今天当前时间记一条。";
+}
+function recordFavoriteAgain(id){
+  const fav=load().find(x=>x.id===id&&x.type==="favorite");if(!fav)return;
+  const date=document.getElementById("datePick").value||todayStr();
+  const rec=makeRecordFromFavorite(fav,date,nowTime(),uniqueId(load(),Date.now()));if(!rec)return;
+  const records=load();records.push(rec);store(records);render();
+  document.getElementById("favMsg").textContent="已再记一遍："+rec.name+"（"+rec.date+" "+rec.time+"）。";
+}
+function deleteFavorite(id){
+  if(!confirm("删除这个收藏？已记的记录不受影响。"))return;
   addTombstone(id);store(load().filter(r=>r.id!==id));render();
 }
 function copyText(t){
@@ -654,7 +716,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="1.6.0";
+const APP_VERSION="1.7.0";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
