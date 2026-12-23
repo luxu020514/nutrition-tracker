@@ -15,7 +15,7 @@ OUT="${2:-nutrition.apk}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-mkdir -p "$WORK/assets" "$WORK/classes" "$WORK/dex"
+mkdir -p "$WORK/assets" "$WORK/classes" "$WORK/dex" "$WORK/gen"
 cp -r app/src/main/assets/* "$WORK/assets/"
 # 注入初始数据
 python3 - "$SEED" "$WORK/assets/index.html" <<'PY'
@@ -30,10 +30,10 @@ PY
 # 编译资源
 "$BT/aapt2" compile --dir app/src/main/res -o "$WORK/res.zip"
 "$BT/aapt2" link -o "$WORK/base.apk" -I "$AJAR" --manifest app/src/main/AndroidManifest.xml \
-  -A "$WORK/assets" "$WORK/res.zip" --auto-add-overlay
+  -A "$WORK/assets" "$WORK/res.zip" --auto-add-overlay --java "$WORK/gen"
 
 # 编译 Java -> dex
-find app/src/main/java -name "*.java" > "$WORK/sources.txt"
+find app/src/main/java "$WORK/gen" -name "*.java" > "$WORK/sources.txt"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -source 8 -target 8 -cp "$AJAR" -d "$WORK/classes" @"$WORK/sources.txt"
 "$BT/d8" --lib "$AJAR" --output "$WORK/dex" $(find "$WORK/classes" -name "*.class")
 

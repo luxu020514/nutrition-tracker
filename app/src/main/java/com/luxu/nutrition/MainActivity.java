@@ -41,6 +41,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void updateWidget(String json) {
+            try {
+                getSharedPreferences(NutritionWidgetProvider.PREFS, Context.MODE_PRIVATE)
+                        .edit().putString(NutritionWidgetProvider.KEY_JSON, json).apply();
+                NutritionWidgetProvider.refreshAll(MainActivity.this);
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
         public String getVersionName() {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;

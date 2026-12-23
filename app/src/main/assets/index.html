@@ -335,7 +335,7 @@ function seedIfNeeded(){
   localStorage.setItem(LS_KEY,JSON.stringify(seed));
 }
 function load(){try{return JSON.parse(localStorage.getItem(LS_KEY)||"[]")}catch(e){return[]}}
-function store(r){localStorage.setItem(LS_KEY,JSON.stringify(r));scheduleSync()}
+function store(r){localStorage.setItem(LS_KEY,JSON.stringify(r));pushWidget();scheduleSync()}
 function todayStr(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function nowTime(){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
 function fmt(v){if(v===undefined||v===null||v==="")return"0";const n=Number(v);return Number.isInteger(n)?String(n):String(Math.round(n*100)/100)}
@@ -343,6 +343,26 @@ function sumDay(records,date){
   const s={};NUTRIENTS.forEach(([k])=>s[k]=0);
   records.filter(r=>r.date===date&&r.type!=="favorite").forEach(r=>{NUTRIENTS.forEach(([k])=>{const v=Number((r.nutrients||{})[k]);if(!isNaN(v))s[k]+=v})});
   return s;
+}
+function calcWidgetSummary(records,goals,date){
+  const g=goals||{};let kcal=0,protein=0,water=0;
+  (records||[]).forEach(r=>{
+    if(!r||r.date!==date||r.type==="favorite"||r.type==="weight")return;
+    const n=r.nutrients||{};
+    kcal+=Number(n.kcal)||0;protein+=Number(n.protein_g)||0;water+=Number(n.water_ml)||0;
+  });
+  const goal=v=>{const n=Number(v);return isFinite(n)&&n>0?n:0};
+  const r2=v=>Math.round(v*100)/100;
+  return {date:date,kcal:r2(kcal),protein_g:r2(protein),water_ml:r2(water),
+    kcalGoal:goal(g.kcal),proteinGoal:goal(g.protein_g),waterGoal:goal(g.water_ml)};
+}
+function pushWidget(){
+  try{
+    if(window.AndroidBridge&&AndroidBridge.updateWidget){
+      AndroidBridge.updateWidget(JSON.stringify(
+        calcWidgetSummary(load(),readSettings().goals,todayStr())));
+    }
+  }catch(e){}
 }
 function showTab(t){
   ["board","form","settings"].forEach(x=>{
@@ -400,6 +420,7 @@ function render(){
   document.getElementById("trend").innerHTML=days.map(d=>
     `<div class="col"><div>${fmt(d.s.kcal)}</div><div class="fill" style="height:${Math.max(2,d.s.kcal/maxK*70)}px"></div>
      <div class="fill2" style="height:${Math.max(2,d.s.protein_g/maxP*30)}px"></div><div>${d.ds.slice(5)}</div></div>`).join("");
+  pushWidget();
 }
 function renderWeight(records,date){
   const sumEl=document.getElementById("weightSummary");if(!sumEl)return;
