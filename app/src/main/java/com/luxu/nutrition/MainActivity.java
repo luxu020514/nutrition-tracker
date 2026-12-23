@@ -16,6 +16,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 import android.os.Build;
+import android.util.Base64;
 import android.provider.Settings;
 import android.app.AlarmManager;
 import android.app.NotificationManager;
@@ -133,6 +134,39 @@ public class MainActivity extends Activity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) { return ""; }
+        }
+
+
+        @JavascriptInterface
+        public void shareImage(String base64, String fileName) {
+            new Thread(() -> {
+                try {
+                    File dir = new File(getCacheDir(), "share");
+                    if (!dir.exists()) dir.mkdirs();
+                    String safe = fileName == null ? "nutrition-weekly.png"
+                            : fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+                    if (!safe.toLowerCase().endsWith(".png")) safe += ".png";
+                    File out = new File(dir, safe);
+                    byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                    try (FileOutputStream fos = new FileOutputStream(out)) { fos.write(bytes); }
+                    runOnUiThread(() -> {
+                        try {
+                            Uri uri = ApkProvider.uriFor(out);
+                            Intent i = new Intent(Intent.ACTION_SEND);
+                            i.setType("image/png");
+                            i.putExtra(Intent.EXTRA_STREAM, uri);
+                            i.putExtra(Intent.EXTRA_TEXT, "营养记录周报");
+                            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(i, "分享周报图"));
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this, "分享失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                        }
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                            "生成分享图失败：" + e.getMessage(), Toast.LENGTH_LONG).show());
+                }
+            }).start();
         }
 
         @JavascriptInterface

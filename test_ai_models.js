@@ -72,7 +72,7 @@ const api=new Function("document","localStorage","fetch", 'const LS_SET="nutriti
  assert(html.includes('<select id="sModel" onchange="onAiModelChange()">'));
  assert(html.includes('id="aiTestBtn" onclick="testAiConnection()"'));
  assert(html.includes("测试连接并获取模型"));
- assert(html.includes('const APP_VERSION="2.0.0"')); assert(html.includes("v2.0.0"));
- assert(manifest.includes('android:versionCode="15"')); assert(manifest.includes('android:versionName="2.0.0"'));
+ assert(html.includes('const APP_VERSION="2.1.0"')); assert(html.includes("v2.1.0"));
+ assert(manifest.includes('android:versionCode="16"')); assert(manifest.includes('android:versionName="2.1.0"'));
  console.log("ai models ok"); console.log("ALL PASS");
 })().catch(e=>{console.error(e);process.exit(1)});

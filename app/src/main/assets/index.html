@@ -85,6 +85,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
 .menu-item .d{font-size:13px;color:var(--muted);display:block;margin-top:3px;font-weight:400}
 .menu-item .arrow{color:var(--muted);font-size:20px;margin-left:12px}
 .settings-back{margin-bottom:14px}
+.weekly-img{width:100%;border-radius:18px;border:1px solid var(--border);margin-top:10px;display:block}
 </style>
 </head>
 <body>
@@ -103,6 +104,10 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
   <div class="card"><h2>常用收藏</h2><div id="favList"></div><div class="msg" id="favMsg"></div></div>
   <div class="card"><h2>当日记录</h2><div id="recList"></div></div>
   <div class="card"><h2>近 7 天趋势（热量 / 蛋白质）</h2><div class="bar" id="trend"></div></div>
+  <div class="card"><h2>周报图（近 7 天）</h2><div id="weeklySummary"></div>
+    <div class="two"><button onclick="generateWeeklyReport()">生成周报图</button><button class="ghost" onclick="shareWeeklyReport()">分享周报图</button></div>
+    <div class="msg" id="weeklyMsg">按看板所选日期往前 7 天汇总热量、蛋白质、水和体重，生成图片可分享。</div>
+    <img id="weeklyImg" class="weekly-img hidden" alt="营养记录周报图"></div>
   <div class="card"><h2>体重趋势（近 30 天）</h2><div id="weightSummary"></div><div id="weightChart"></div>
     <div class="two"><div><label>日期</label><input type="date" id="wDate"></div>
     <div><label>体重（千克）</label><input type="number" step="0.1" min="0" id="wKg" placeholder="如 82.5"></div></div>
@@ -225,7 +230,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v2.0.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v2.1.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -360,6 +365,101 @@ function makeRecordFromFavorite(fav,date,time,now){
   return {id:now,type:fav.baseType||"meal",name:fav.name,date:date,time:time,
     nutrients:Object.assign({},fav.nutrients||{}),updatedAt:now};
 }
+
+function dateOffsetStr(dateStr,offset){
+  const d=new Date(dateStr+"T12:00:00");d.setDate(d.getDate()+offset);
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function calcWeeklyReport(records,endDate){
+  const end=endDate||todayStr();const days=[];
+  for(let i=6;i>=0;i--){
+    const ds=dateOffsetStr(end,-i);let kcal=0,protein=0,water=0,count=0;
+    (records||[]).forEach(r=>{
+      if(!r||r.date!==ds||r.type==="favorite"||r.type==="weight")return;
+      const n=r.nutrients||{};count++;
+      kcal+=Number(n.kcal)||0;protein+=Number(n.protein_g)||0;water+=Number(n.water_ml)||0;
+    });
+    days.push({date:ds,kcal:Math.round(kcal*100)/100,protein_g:Math.round(protein*100)/100,water_ml:Math.round(water*100)/100,count:count});
+  }
+  const total=days.reduce((a,d)=>({kcal:a.kcal+d.kcal,protein_g:a.protein_g+d.protein_g,water_ml:a.water_ml+d.water_ml,count:a.count+d.count}),{kcal:0,protein_g:0,water_ml:0,count:0});
+  const recordedDays=days.filter(d=>d.count>0).length;
+  const weights=weightEntries(records).filter(e=>e.date>=days[0].date&&e.date<=end);
+  const firstW=weights.length?weights[0]:null,lastW=weights.length?weights[weights.length-1]:null;
+  const r2=v=>Math.round(v*100)/100;
+  return {startDate:days[0].date,endDate:end,days:days,recordedDays:recordedDays,recordCount:total.count,
+    totalKcal:r2(total.kcal),totalProtein:r2(total.protein_g),totalWater:r2(total.water_ml),
+    avgKcal:r2(total.kcal/7),avgProtein:r2(total.protein_g/7),avgWater:r2(total.water_ml/7),
+    latestWeight:lastW?lastW.weightKg:null,latestWeightDate:lastW?lastW.date:null,
+    weightChange:(firstW&&lastW&&weights.length>1)?r2(lastW.weightKg-firstW.weightKg):null};
+}
+function weeklyReportText(r){
+  const w=r.latestWeight===null?"体重暂无记录":("最近体重 "+fmt(r.latestWeight)+" 千克"+(r.weightChange===null?"":("，7 天变化 "+(r.weightChange>0?"+":"")+fmt(r.weightChange)+" 千克")));
+  return r.startDate+" 至 "+r.endDate+" · 记录 "+r.recordedDays+"/7 天 · 日均 "+fmt(r.avgKcal)+" 千卡 / 蛋白 "+fmt(r.avgProtein)+" 克 / 水 "+fmt(r.avgWater)+" 毫升 · "+w;
+}
+function drawWeeklyReport(canvas,r){
+  canvas.width=1080;canvas.height=1350;
+  const c=canvas.getContext("2d");
+  const bg=c.createLinearGradient(0,0,1080,1350);
+  bg.addColorStop(0,"#cdeedd");bg.addColorStop(.5,"#e8f6ee");bg.addColorStop(1,"#d7ecff");
+  c.fillStyle=bg;c.fillRect(0,0,1080,1350);
+  const blob=(x,y,rad,color)=>{const g=c.createRadialGradient(x,y,0,x,y,rad);g.addColorStop(0,color);g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(x-rad,y-rad,rad*2,rad*2)};
+  blob(140,120,420,"rgba(64,199,132,.45)");blob(980,300,460,"rgba(80,160,255,.4)");blob(540,1280,520,"rgba(255,190,90,.38)");
+  const card=(x,y,w,h)=>{c.beginPath();c.roundRect(x,y,w,h,44);c.fillStyle="rgba(255,255,255,.58)";c.fill();c.strokeStyle="rgba(255,255,255,.8)";c.lineWidth=2;c.stroke()};
+  c.fillStyle="#12291a";c.textAlign="left";
+  c.font="800 72px sans-serif";c.fillText("营养记录 · 周报",72,118);
+  c.font="400 38px sans-serif";c.fillStyle="#4d6a58";
+  c.fillText(r.startDate+" 至 "+r.endDate+" · 记录 "+r.recordedDays+"/7 天",74,176);
+  card(64,220,952,300);
+  const stats=[["日均热量",fmt(r.avgKcal),"千卡"],["日均蛋白质",fmt(r.avgProtein),"克"],["日均水",fmt(r.avgWater),"毫升"]];
+  stats.forEach((s,i)=>{const x=104+i*312;c.fillStyle="#4d6a58";c.font="400 34px sans-serif";c.fillText(s[0],x,292);
+    c.fillStyle="#14804a";c.font="800 68px sans-serif";c.fillText(s[1],x,376);
+    c.fillStyle="#4d6a58";c.font="400 32px sans-serif";c.fillText(s[2],x,432)});
+  c.fillStyle="#12291a";c.font="600 36px sans-serif";
+  c.fillText("7 天总计："+fmt(r.totalKcal)+" 千卡 · 蛋白 "+fmt(r.totalProtein)+" 克 · 水 "+fmt(r.totalWater)+" 毫升",104,492);
+  card(64,556,952,470);
+  c.fillStyle="#12291a";c.font="700 44px sans-serif";c.fillText("每日热量",104,638);
+  const maxK=Math.max(1,...r.days.map(d=>d.kcal));
+  r.days.forEach((d,i)=>{
+    const x=116+i*126,bw=72,bh=Math.max(8,d.kcal/maxK*240),y=914-bh;
+    const g=c.createLinearGradient(0,y,0,914);g.addColorStop(0,"#57d68f");g.addColorStop(1,"#14804a");
+    c.fillStyle=g;c.beginPath();c.roundRect(x,y,bw,bh,16);c.fill();
+    c.fillStyle="#12291a";c.font="600 28px sans-serif";c.textAlign="center";c.fillText(fmt(d.kcal),x+bw/2,y-14);
+    c.fillStyle="#4d6a58";c.font="400 28px sans-serif";c.fillText(d.date.slice(5),x+bw/2,962);c.textAlign="left";
+  });
+  card(64,1062,952,176);
+  c.fillStyle="#12291a";c.font="700 44px sans-serif";c.fillText("体重",104,1144);
+  c.font="400 40px sans-serif";c.fillStyle="#4d6a58";
+  const wt=r.latestWeight===null?"近 7 天暂无体重记录":("最近 "+fmt(r.latestWeight)+" 千克（"+r.latestWeightDate+"）"+(r.weightChange===null?"":(" · 7 天变化 "+(r.weightChange>0?"+":"")+fmt(r.weightChange)+" 千克")));
+  c.fillText(wt,104,1206);
+  c.font="400 30px sans-serif";c.fillText("营养数值是估算，不构成医疗建议 · 营养记录 App",72,1306);
+  return canvas;
+}
+let weeklyReportDataUrl="";
+function renderWeeklySummary(records,date){
+  const el=document.getElementById("weeklySummary");if(!el)return;
+  el.innerHTML='<p class="msg">'+escapeHtml(weeklyReportText(calcWeeklyReport(records,date)))+'</p>';
+}
+function generateWeeklyReport(){
+  const date=document.getElementById("datePick").value||todayStr();
+  const canvas=document.createElement("canvas");
+  drawWeeklyReport(canvas,calcWeeklyReport(load(),date));
+  weeklyReportDataUrl=canvas.toDataURL("image/png");
+  const img=document.getElementById("weeklyImg");img.src=weeklyReportDataUrl;img.classList.remove("hidden");
+  document.getElementById("weeklyMsg").textContent="周报图已生成，点「分享周报图」发给朋友，或长按图片保存。";
+  return weeklyReportDataUrl;
+}
+function shareWeeklyReport(){
+  if(!weeklyReportDataUrl)generateWeeklyReport();
+  const date=document.getElementById("datePick").value||todayStr();
+  const name="nutrition-weekly-"+date+".png";
+  if(window.AndroidBridge&&AndroidBridge.shareImage){
+    AndroidBridge.shareImage(weeklyReportDataUrl.split(",")[1],name);
+    document.getElementById("weeklyMsg").textContent="正在打开系统分享…";
+    return;
+  }
+  const a=document.createElement("a");a.href=weeklyReportDataUrl;a.download=name;a.click();
+  document.getElementById("weeklyMsg").textContent="周报图已下载。";
+}
 const TYPE_NAME={meal:"餐食",water:"水",coffee:"咖啡",alcohol:"酒",weight:"体重",favorite:"收藏"};
 const LS_KEY="nutrition_records_v1", LS_SET="nutrition_settings_v1";
 let editId=null;
@@ -446,6 +546,7 @@ function render(){
     <button class="danger small" onclick="deleteRecord(${r.id})">删除</button></div></div>`;
   }).join(""):'<p class="msg">这一天还没有记录。</p>';
   renderFavorites(records);
+  renderWeeklySummary(records,date);
   renderWeight(records,date);
   document.getElementById("allNutrients").innerHTML=NUTRIENTS.map(([k,l,u])=>
     `<div class="row"><span>${l}</span><span class="v">${fmt(s[k])} ${u}</span></div>`).join("");
@@ -1042,7 +1143,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="2.0.0";
+const APP_VERSION="2.1.0";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
