@@ -85,6 +85,10 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
 .menu-item .d{font-size:13px;color:var(--muted);display:block;margin-top:3px;font-weight:400}
 .menu-item .arrow{color:var(--muted);font-size:20px;margin-left:12px}
 .settings-back{margin-bottom:14px}
+.quick3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.quick3 button{padding:14px 4px;border-radius:20px;font-size:14px}
+details.quick-more{margin-top:10px}
+details.quick-more summary{padding:8px 2px}
 .weekly-img{width:100%;border-radius:18px;border:1px solid var(--border);margin-top:10px;display:block}
 .badge-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .badge{background:var(--glass-soft);border:1px solid var(--border);border-radius:18px;padding:12px;opacity:.55}
@@ -106,44 +110,78 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
   <div class="card"><h2>快速记录</h2><div class="quick">
     <button onclick="openForm('meal')">＋餐食</button><button onclick="openForm('water')">＋水</button>
     <button onclick="openForm('coffee')">＋咖啡</button><button onclick="openForm('alcohol')">＋酒</button></div>
-    <div class="two" style="margin-top:10px"><button onclick="photoRecognize()">📷 拍照识别</button><button class="ghost" onclick="barcodeScan()">▦ 扫条形码</button></div>
+    <div class="quick3"><button onclick="photoRecognize()">📷 拍照识别</button><button class="ghost" onclick="barcodeScan()">▦ 扫条形码</button><button class="ghost" onclick="labelRecognize()">▤ 拍成分表</button></div>
     <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden" onchange="onPhoto(this)">
     <input type="file" id="barcodeInput" accept="image/*" capture="environment" class="hidden" onchange="onBarcodePhoto(this)">
     <input type="file" id="labelInput" accept="image/*" capture="environment" class="hidden" onchange="onLabelPhoto(this)">
+    <details class="quick-more"><summary>条码手输 · 食用量设置</summary>
     <div class="two" style="margin-top:8px"><div><label>条码（也可手输）</label><input id="barcodeCode" inputmode="numeric" placeholder="如 6901234567890"></div>
-    <div><label>食用量（克/毫升）</label><input id="barcodeQty" type="number" step="any" min="0" value="100"></div></div>
+    <div><label>条码食用量（克/毫升）</label><input id="barcodeQty" type="number" step="any" min="0" value="100"></div></div>
     <div class="two" style="margin-top:8px"><button class="ghost" onclick="barcodeLookup()">按条码查营养预填</button><button class="ghost" onclick="barcodeLookup(true)">重新联网查询</button></div>
-    <p class="msg">扫食品包装条码后查询营养预填：扫过/查过的商品会存到本机缓存，再扫同一条码直接秒出、不联网；没缓存才联网查询 Open Food Facts 公开食品库。按食用量换算，核对后保存；查不到会转手动填写。照片只在本机解码，不上传。</p>
-    <div class="two" style="margin-top:8px"><div><label>成分表实际食用量（克/毫升，可不填）</label><input id="labelQty" type="number" step="any" min="0" placeholder="不填按每份/每100"></div>
-    <button class="ghost" style="align-self:end" onclick="labelRecognize()">▤ 拍营养成分表</button></div>
-    <p class="msg">条码查不到时，拍包装上的营养成分表，用你自己的 AI 接口读出印刷数值预填；填了实际食用量会按每100克/每份自动换算，没填按每份（无每份量则按每100克/毫升）预填，核对包装后保存。照片只发送到你配置的 AI 接口。</p>
+    <p class="msg">扫过/查过的商品存本机缓存，再扫同一条码直接秒出、不联网；没缓存才联网查 Open Food Facts。按食用量换算，核对后保存；查不到转手动。条码照片只在本机解码，不上传。</p>
+    <label>成分表实际食用量（克/毫升，可不填）</label><input id="labelQty" type="number" step="any" min="0" placeholder="不填按每份/每100">
+    <p class="msg">拍成分表用你自己的 AI 接口读印刷数值预填；填了实际食用量按每100克/每份换算，没填按每份（无每份量则按每100克/毫升），核对包装后保存。照片只发送到你配置的 AI 接口。</p>
+    </details>
     <div class="msg" id="photoMsg"></div><div class="msg" id="barcodeMsg"></div><div class="msg" id="labelMsg"></div><div class="msg" id="barcodeCacheInfo"></div></div>
+</section>
+
+<section id="tab-features" class="hidden">
+  <div class="card" id="featuresMenu"><h2>功能</h2>
+    <p class="msg" id="featuresDateLabel">按看板所选日期显示，改日期回看板切换。</p>
+    <button class="menu-item" onclick="openFeaturesPage('records')"><span><span class="t">当日记录</span><span class="d">所选日期的记录 · 编辑 / 收藏 / 删除</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openFeaturesPage('favcombo')"><span><span class="t">收藏与套餐</span><span class="d">常用收藏一键再记 · 套餐模板整组记</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openFeaturesPage('history')"><span><span class="t">历史搜索与复制昨天</span><span class="d">搜以前记过的再记一遍 · 整天复制</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openFeaturesPage('trend')"><span><span class="t">趋势与周报</span><span class="d">近 7 天趋势 · 周报分享图</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openFeaturesPage('monthly')"><span><span class="t">月报与 CSV 导出</span><span class="d">按月汇总 · 导出表格</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openFeaturesPage('achievements')"><span><span class="t">连续记录成就</span><span class="d">连续天数 · 成就徽章</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openFeaturesPage('weight')"><span><span class="t">体重与全营养</span><span class="d">体重趋势 · 全 40 项当日累计</span></span><span class="arrow">›</span></button>
+  </div>
+  <div id="featuresPage-favcombo" class="features-page hidden">
+    <button class="ghost small settings-back" onclick="closeFeaturesPage()">‹ 返回功能</button>
   <div class="card"><h2>常用收藏</h2><div id="favList"></div><div class="msg" id="favMsg"></div></div>
   <div class="card"><h2>套餐模板</h2><div id="comboList"></div>
     <label>套餐名称</label><input id="comboName" placeholder="如：常吃早餐套餐">
     <div id="comboPickList"></div>
     <button style="width:100%;margin-top:8px" onclick="saveComboFromPicked()">把勾选记录存为套餐</button>
-    <p class="msg">勾选看板所选日期的几条记录存成套餐（同名保存会更新原套餐），之后点「一键记套餐」整组记到所选日期、时间为当前时间。</p>
+    <p class="msg">勾选所选日期的几条记录存成套餐（同名保存会更新原套餐），之后点「一键记套餐」整组记到所选日期、时间为当前时间。</p>
     <div class="msg" id="comboMsg"></div></div>
+  </div>
+  <div id="featuresPage-history" class="features-page hidden">
+    <button class="ghost small settings-back" onclick="closeFeaturesPage()">‹ 返回功能</button>
   <div class="card"><h2>历史搜索与复制昨天</h2>
     <label>按名称搜索历史记录</label><input id="histQuery" placeholder="如：早餐 / 咖啡 / 米饭" oninput="renderHistorySearch()">
-    <div id="histResults"><p class="msg">输入名称搜索以前记过的餐食、水、咖啡、酒，点「再记一遍」复制到看板所选日期（保留原时间）。</p></div>
+    <div id="histResults"><p class="msg">输入名称搜索以前记过的餐食、水、咖啡、酒，点「再记一遍」复制到所选日期（保留原时间）。</p></div>
     <div class="msg" id="histMsg"></div>
     <h2 style="margin-top:14px">复制昨天</h2><div id="copyYesterdayList"></div>
     <button style="width:100%;margin-top:8px" onclick="copyYesterday()">复制勾选记录到所选日期</button>
     <div class="msg" id="copyMsg"></div></div>
+  </div>
+  <div id="featuresPage-records" class="features-page hidden">
+    <button class="ghost small settings-back" onclick="closeFeaturesPage()">‹ 返回功能</button>
   <div class="card"><h2>当日记录</h2><div id="recList"></div></div>
+  </div>
+  <div id="featuresPage-trend" class="features-page hidden">
+    <button class="ghost small settings-back" onclick="closeFeaturesPage()">‹ 返回功能</button>
   <div class="card"><h2>近 7 天趋势（热量 / 蛋白质）</h2><div class="bar" id="trend"></div></div>
   <div class="card"><h2>周报图（近 7 天）</h2><div id="weeklySummary"></div>
     <div class="two"><button onclick="generateWeeklyReport()">生成周报图</button><button class="ghost" onclick="shareWeeklyReport()">分享周报图</button></div>
-    <div class="msg" id="weeklyMsg">按看板所选日期往前 7 天汇总热量、蛋白质、水和体重，生成图片可分享。</div>
+    <div class="msg" id="weeklyMsg">按所选日期往前 7 天汇总热量、蛋白质、水和体重，生成图片可分享。</div>
     <img id="weeklyImg" class="weekly-img hidden" alt="营养记录周报图"></div>
+  </div>
+  <div id="featuresPage-monthly" class="features-page hidden">
+    <button class="ghost small settings-back" onclick="closeFeaturesPage()">‹ 返回功能</button>
   <div class="card"><h2>月报与 CSV 导出</h2><div id="monthlySummary"></div>
     <div class="two"><button onclick="exportMonthlyCsv()">导出本月 CSV</button><button class="ghost" onclick="exportAllCsv()">导出全部 CSV</button></div>
-    <p class="msg">月报按看板所选日期所在月份汇总。CSV 含日期、时间、类型、名称、体重/体脂与全部 40 项营养，可用 Excel / WPS 打开；收藏与套餐模板不导出。本机生成，经系统分享保存或发送，不上传。</p>
+    <p class="msg">月报按所选日期所在月份汇总。CSV 含日期、时间、类型、名称、体重/体脂与全部 40 项营养，可用 Excel / WPS 打开；收藏与套餐模板不导出。本机生成，经系统分享保存或发送，不上传。</p>
     <div class="msg" id="csvMsg"></div></div>
+  </div>
+  <div id="featuresPage-achievements" class="features-page hidden">
+    <button class="ghost small settings-back" onclick="closeFeaturesPage()">‹ 返回功能</button>
   <div class="card"><h2>连续记录成就</h2><div id="achievementSummary"></div>
     <p class="msg">按真实今天计算：餐食、水、咖啡、酒任记一条就算当天已记录（体重、收藏、套餐不算）。今天还没记时，连续天数先保留到昨天，记一条就续上。成就由本机记录实时推导，不联网、不上传，删记录后会重新计算。</p></div>
+  </div>
+  <div id="featuresPage-weight" class="features-page hidden">
+    <button class="ghost small settings-back" onclick="closeFeaturesPage()">‹ 返回功能</button>
   <div class="card"><h2>体重趋势（近 30 天）</h2><div id="weightSummary"></div><div id="weightChart"></div>
     <div class="two"><div><label>日期</label><input type="date" id="wDate"></div>
     <div><label>体重（千克）</label><input type="number" step="0.1" min="0" id="wKg" placeholder="如 82.5"></div></div>
@@ -152,6 +190,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
     <div class="two"><button onclick="saveWeight()">记体重</button><button class="ghost" onclick="saveWeightTarget()">保存目标体重</button></div>
     <div class="msg" id="weightMsg"></div><div id="weightList"></div></div>
   <div class="card"><h2>全营养当日累计</h2><div id="allNutrients"></div></div>
+  </div>
 </section>
 
 <section id="tab-form" class="hidden">
@@ -263,7 +302,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
     <div class="two"><button onclick="exportJSON()">导出（复制）</button><button class="ghost" onclick="importJSON()">导入</button></div>
     <div class="msg" id="ioMsg"></div></div>
   <div class="card"><h2>导出 CSV / 月报</h2>
-    <p class="msg">把记录导出为 CSV 表格（全部 40 项营养 + 体重/体脂，收藏与套餐模板不导出），或在看板「月报与 CSV 导出」查看所选月份月报并导出本月。CSV 本机生成，经系统分享保存或发送。</p>
+    <p class="msg">把记录导出为 CSV 表格（全部 40 项营养 + 体重/体脂，收藏与套餐模板不导出），或在功能「月报与 CSV 导出」查看所选月份月报并导出本月。CSV 本机生成，经系统分享保存或发送。</p>
     <button style="width:100%" onclick="exportAllCsv()">导出全部 CSV</button>
     <div class="msg" id="csvMsg2"></div></div>
   <div class="card"><h2>条码本地缓存</h2>
@@ -275,7 +314,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v2.8.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v2.8.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -295,6 +334,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
 <nav>
   <button id="nav-board" class="on" onclick="showTab('board')">看板</button>
   <button id="nav-form" onclick="openForm('meal')">记录</button>
+  <button id="nav-features" onclick="showTab('features')">功能</button>
   <button id="nav-settings" onclick="showTab('settings')">设置</button>
 </nav>
 <script>
@@ -796,12 +836,30 @@ function pushWidget(){
   }catch(e){}
 }
 function showTab(t){
-  ["board","form","settings"].forEach(x=>{
+  ["board","form","features","settings"].forEach(x=>{
     document.getElementById("tab-"+x).classList.toggle("hidden",x!==t);
     const nav=document.getElementById("nav-"+x);if(nav)nav.classList.toggle("on",x===t);
   });
   if(t==="board")render();
+  if(t==="features"){closeFeaturesPage();render()}
   if(t==="settings")closeSettingsPage();
+  window.scrollTo(0,0);
+}
+const FEATURE_PAGES=["records","favcombo","history","trend","monthly","achievements","weight"];
+function openFeaturesPage(page){
+  if(!FEATURE_PAGES.includes(page))return;
+  document.getElementById("featuresMenu").classList.add("hidden");
+  FEATURE_PAGES.forEach(x=>{
+    document.getElementById("featuresPage-"+x).classList.toggle("hidden",x!==page);
+  });
+  render();
+  window.scrollTo(0,0);
+}
+function closeFeaturesPage(){
+  document.getElementById("featuresMenu").classList.remove("hidden");
+  FEATURE_PAGES.forEach(x=>{
+    document.getElementById("featuresPage-"+x).classList.add("hidden");
+  });
   window.scrollTo(0,0);
 }
 const SETTINGS_PAGES=["sync","ai","goals","reminders","data","about"];
@@ -827,6 +885,8 @@ function shiftDay(n){
 }
 function render(){
   const date=document.getElementById("datePick").value||todayStr();
+  const fdl=document.getElementById("featuresDateLabel");
+  if(fdl)fdl.textContent="当前所选日期："+date+"（改日期回看板切换，下面的功能都按这个日期显示）";
   const records=load();const s=sumDay(records,date);
   document.getElementById("sumKcal").textContent=fmt(s.kcal);
   const grid=[["protein_g","蛋白质(克)"],["carbs_g","碳水(克)"],["fat_g","脂肪(克)"],["water_ml","水分(毫升)"],["caffeine_mg","咖啡因(毫克)"],["alcohol_drinks","酒精(杯)"]];
@@ -1050,7 +1110,7 @@ function renderHistorySearch(){
   const el=document.getElementById("histResults");if(!el)return;
   const q=document.getElementById("histQuery").value;
   if(!String(q||"").trim()){
-    el.innerHTML='<p class="msg">输入名称搜索以前记过的餐食、水、咖啡、酒，点「再记一遍」复制到看板所选日期（保留原时间）。</p>';
+    el.innerHTML='<p class="msg">输入名称搜索以前记过的餐食、水、咖啡、酒，点「再记一遍」复制到所选日期（保留原时间）。</p>';
     return;
   }
   const hits=searchHistory(load(),q,20);
@@ -1793,7 +1853,7 @@ async function barcodeLookup(forceRefresh){
       openForm(prefill.type,prefill);
       const hasNutrients=Object.keys(prefill.nutrients).length>0;
       document.getElementById("formMsg").textContent=hasNutrients?
-        "条码 "+code+" 命中本机缓存，已按 "+prefill.quantity+" 克/毫升换算预填（未联网），请核对包装营养表后保存。包装改版可回看板点「重新联网查询」。":
+        "条码 "+code+" 命中本机缓存，已按 "+prefill.quantity+" 克/毫升换算预填（未联网），请核对包装营养表后保存。包装改版可回首页快速记录点「重新联网查询」。":
         "条码 "+code+" 命中本机缓存但没有营养数据，已预填名称（未联网），请按包装营养表手动填写后保存。";
       renderBarcodeCacheInfo();
       return;
@@ -1814,7 +1874,7 @@ async function barcodeLookup(forceRefresh){
     if(result.prefill.servingQuantity&&!(qty>0))document.getElementById("barcodeQty").value=result.prefill.quantity;
     openForm(result.prefill.type,result.prefill);
     document.getElementById("formMsg").textContent=result.hasNutrients?
-      "条码 "+code+" 查到了，已按 "+result.prefill.quantity+" 克/毫升换算预填（来源 Open Food Facts，已存本机缓存），请核对包装营养表后保存。改食用量可回看板改数量再点查询。":
+      "条码 "+code+" 查到了，已按 "+result.prefill.quantity+" 克/毫升换算预填（来源 Open Food Facts，已存本机缓存），请核对包装营养表后保存。改食用量可回首页快速记录改数量再点查询。":
       "条码 "+code+" 查到产品但没有营养数据，已预填名称（已存本机缓存），请按包装营养表手动填写后保存。";
     return;
   }
@@ -1962,7 +2022,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="2.8.0";
+const APP_VERSION="2.8.1";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";

@@ -121,7 +121,7 @@ for (const s of ["常用收藏", "renderFavorites(records)", "addFavorite(${r.id
                  'type:"favorite"', "Object.assign({},r,"]) {
   assert(html.includes(s), "missing wiring " + s);
 }
-assert(html.includes('const APP_VERSION="2.8.0"'), "APP_VERSION not 2.8.0");
-assert(html.includes("v2.8.0"), "version label not 2.8.0");
+assert(html.includes('const APP_VERSION="2.8.1"'), "APP_VERSION not 2.8.1");
+assert(html.includes("v2.8.1"), "version label not 2.8.1");
 console.log("wiring ok");
 console.log("ALL PASS");

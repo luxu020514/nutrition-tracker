@@ -92,11 +92,11 @@ console.log("scale ok");
   assert.strictEqual(opened,null);
   assert(el("labelMsg").textContent.includes("没读到成分表数值"));
   console.log("dom ok");
-  for(const s of ["拍营养成分表","labelRecognize()","onLabelPhoto(this)","labelQty","labelMsg",
-    "成分表实际食用量","只发送到你配置的 AI 接口","条码查不到时"])
+  for(const s of ["拍成分表","labelRecognize()","onLabelPhoto(this)","labelQty","labelMsg",
+    "成分表实际食用量","只发送到你配置的 AI 接口","拍成分表用你自己的 AI 接口"])
     assert(html.includes(s),"missing "+s);
-  assert(html.includes('const APP_VERSION="2.8.0"'));assert(html.includes("v2.8.0"));
-  assert(manifest.includes('android:versionCode="24"'));
-  assert(manifest.includes('android:versionName="2.8.0"'));
+  assert(html.includes('const APP_VERSION="2.8.1"'));assert(html.includes("v2.8.1"));
+  assert(manifest.includes('android:versionCode="25"'));
+  assert(manifest.includes('android:versionName="2.8.1"'));
   console.log("wiring ok");console.log("ALL PASS");
 })().catch(e=>{console.error(e);process.exit(1)});

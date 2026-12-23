@@ -103,8 +103,8 @@ console.log("corrupt ok");
   for(const s of ["barcodeLookup(true)","重新联网查询","命中本机缓存","条码本地缓存",
     "clearBarcodeCache()","barcodeCacheInfo","最多保留最近使用的 200 条","再扫同一条码直接秒出"])
     assert(html.includes(s),"missing "+s);
-  assert(html.includes('const APP_VERSION="2.8.0"'));assert(html.includes("v2.8.0"));
-  assert(manifest.includes('android:versionCode="24"'));
-  assert(manifest.includes('android:versionName="2.8.0"'));
+  assert(html.includes('const APP_VERSION="2.8.1"'));assert(html.includes("v2.8.1"));
+  assert(manifest.includes('android:versionCode="25"'));
+  assert(manifest.includes('android:versionName="2.8.1"'));
   console.log("wiring ok");console.log("ALL PASS");
 })().catch(e=>{console.error(e);process.exit(1)});

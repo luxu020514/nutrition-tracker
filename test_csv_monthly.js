@@ -76,8 +76,8 @@ console.log("dom ok");
 // 接线 + 版本 + 原生分享
 for(const s of ["月报与 CSV 导出","monthlySummary","exportMonthlyCsv()","exportAllCsv()",
   "renderMonthlySummary(records,date)","AndroidBridge.shareTextFile","导出 CSV / 月报"])assert(html.includes(s),"missing "+s);
-assert(html.includes('const APP_VERSION="2.8.0"'));assert(html.includes("v2.8.0"));
-assert(manifest.includes('android:versionCode="24"'));assert(manifest.includes('android:versionName="2.8.0"'));
+assert(html.includes('const APP_VERSION="2.8.1"'));assert(html.includes("v2.8.1"));
+assert(manifest.includes('android:versionCode="25"'));assert(manifest.includes('android:versionName="2.8.1"'));
 assert(main.includes("public void shareTextFile"));assert(main.includes('"text/csv"'));assert(main.includes("Intent.ACTION_SEND"));
 assert(provider.includes('endsWith(".csv")'));assert(provider.includes('"text/csv"'));
 console.log("wiring ok");console.log("ALL PASS");
