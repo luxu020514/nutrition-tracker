@@ -1,4 +1,4 @@
-// v2.5.0 条形码扫码测试：校验码 + EAN解码 + 像素解码 + OFF映射/查询mock + 接线
+// v2.6.0 条形码扫码测试：校验码 + EAN解码 + 像素解码 + OFF映射/查询mock + 接线
 const fs=require("fs"),assert=require("assert");
 const html=fs.readFileSync(__dirname+"/app/src/main/assets/index.html","utf8");
 const manifest=fs.readFileSync(__dirname+"/app/src/main/AndroidManifest.xml","utf8");
@@ -106,8 +106,8 @@ console.log("mapping ok");
   for(const s of ["扫条形码","barcodeScan()","barcodeInput","onBarcodePhoto(this)","barcodeCode",
     "barcodeQty","barcodeLookup()","Open Food Facts","查不到会转手动填写","照片只在本机解码"])
     assert(html.includes(s),"missing "+s);
-  assert(html.includes('const APP_VERSION="2.5.0"'));
-  assert(manifest.includes('android:versionCode="21"'));
-  assert(manifest.includes('android:versionName="2.5.0"'));
+  assert(html.includes('const APP_VERSION="2.6.0"'));
+  assert(manifest.includes('android:versionCode="22"'));
+  assert(manifest.includes('android:versionName="2.6.0"'));
   console.log("wiring ok");console.log("ALL PASS");
 })().catch(e=>{console.error(e);process.exit(1)});

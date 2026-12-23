@@ -1,4 +1,4 @@
-// v2.5.0 套餐模板测试：纯函数 + DOM mock + 接线
+// v2.6.0 套餐模板测试：纯函数 + DOM mock + 接线
 const fs = require("fs");
 const assert = require("assert");
 const html = fs.readFileSync(__dirname + "/app/src/main/assets/index.html", "utf8");
@@ -157,9 +157,9 @@ for (const s of ["套餐模板", "comboList", "comboName", "comboPickCheck",
                  "renderCombos(records,date)", "一键记套餐"]) {
   assert(html.includes(s), "missing wiring " + s);
 }
-assert(html.includes('const APP_VERSION="2.5.0"'), "APP_VERSION 2.5.0");
-assert(html.includes("v2.5.0"), "version label 2.5.0");
-assert(manifest.includes('android:versionCode="21"'), "versionCode 21");
-assert(manifest.includes('android:versionName="2.5.0"'), "versionName 2.5.0");
+assert(html.includes('const APP_VERSION="2.6.0"'), "APP_VERSION 2.6.0");
+assert(html.includes("v2.6.0"), "version label 2.6.0");
+assert(manifest.includes('android:versionCode="22"'), "versionCode 22");
+assert(manifest.includes('android:versionName="2.6.0"'), "versionName 2.6.0");
 console.log("wiring ok");
 console.log("ALL PASS");

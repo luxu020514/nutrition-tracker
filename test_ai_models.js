@@ -112,7 +112,7 @@ const api=new Function("document","localStorage","fetch","window", 'const LS_SET
  assert(mainActivity.includes("HttpURLConnection conn = null"));
  assert(mainActivity.includes('conn.setRequestProperty(name, headers.optString(name, ""))'));
  assert(mainActivity.includes("window.__nativeHttpResult"));
- assert(html.includes('const APP_VERSION="2.5.0"')); assert(html.includes("v2.5.0"));
- assert(manifest.includes('android:versionCode="21"')); assert(manifest.includes('android:versionName="2.5.0"'));
+ assert(html.includes('const APP_VERSION="2.6.0"')); assert(html.includes("v2.6.0"));
+ assert(manifest.includes('android:versionCode="22"')); assert(manifest.includes('android:versionName="2.6.0"'));
  console.log("ai models ok"); console.log("ALL PASS");
 })().catch(e=>{console.error(e);process.exit(1)});

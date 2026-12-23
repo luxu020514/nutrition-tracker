@@ -1,4 +1,4 @@
-// v2.5.0 导出 CSV / 月报测试：月报汇总 + CSV 生成/转义 + 分享接线
+// v2.6.0 导出 CSV / 月报测试：月报汇总 + CSV 生成/转义 + 分享接线
 const fs=require("fs"),assert=require("assert");
 const html=fs.readFileSync(__dirname+"/app/src/main/assets/index.html","utf8");
 const manifest=fs.readFileSync(__dirname+"/app/src/main/AndroidManifest.xml","utf8");
@@ -76,8 +76,8 @@ console.log("dom ok");
 // 接线 + 版本 + 原生分享
 for(const s of ["月报与 CSV 导出","monthlySummary","exportMonthlyCsv()","exportAllCsv()",
   "renderMonthlySummary(records,date)","AndroidBridge.shareTextFile","导出 CSV / 月报"])assert(html.includes(s),"missing "+s);
-assert(html.includes('const APP_VERSION="2.5.0"'));assert(html.includes("v2.5.0"));
-assert(manifest.includes('android:versionCode="21"'));assert(manifest.includes('android:versionName="2.5.0"'));
+assert(html.includes('const APP_VERSION="2.6.0"'));assert(html.includes("v2.6.0"));
+assert(manifest.includes('android:versionCode="22"'));assert(manifest.includes('android:versionName="2.6.0"'));
 assert(main.includes("public void shareTextFile"));assert(main.includes('"text/csv"'));assert(main.includes("Intent.ACTION_SEND"));
 assert(provider.includes('endsWith(".csv")'));assert(provider.includes('"text/csv"'));
 console.log("wiring ok");console.log("ALL PASS");
