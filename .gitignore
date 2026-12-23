@@ -1,0 +1,4 @@
+*.apk
+*.keystore
+*.jks
+seed-personal.json

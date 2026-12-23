@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>营养记录</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f7f3;color:#17301f;padding-bottom:84px}
+header{background:#1b7a43;color:#fff;padding:18px 16px 14px;position:sticky;top:0;z-index:5}
+header h1{font-size:22px}
+header p{font-size:13px;opacity:.85;margin-top:2px}
+main{padding:14px;max-width:720px;margin:0 auto}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.big{font-size:44px;font-weight:700;color:#1b7a43}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.stat{background:#eef7f0;border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:18px}
+.stat span{font-size:12px;color:#5a7263}
+h2{font-size:16px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #eef2ee;font-size:14px}
+.row:last-child{border-bottom:none}
+.row .v{font-weight:600}
+button{border:none;border-radius:12px;padding:12px 14px;font-size:15px;cursor:pointer;background:#1b7a43;color:#fff}
+button.ghost{background:#eef7f0;color:#1b7a43}
+button.danger{background:#fdecec;color:#c0392b}
+button.small{padding:7px 10px;font-size:13px;border-radius:9px}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.quick button{padding:14px 4px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cfddd2;border-radius:10px;font-size:15px;margin:4px 0 12px;background:#fff}
+label{font-size:13px;color:#5a7263}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rec{border:1px solid #e3eee5;border-radius:12px;padding:12px;margin-bottom:10px}
+.rec .t{font-weight:700}
+.rec .m{font-size:13px;color:#5a7263;margin:3px 0 8px}
+.rec .ops{display:flex;gap:8px;flex-wrap:wrap}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e3eee5;display:flex;z-index:5}
+nav button{flex:1;background:none;color:#5a7263;border-radius:0;padding:14px 0;font-size:14px}
+nav button.on{color:#1b7a43;font-weight:700}
+.hidden{display:none}
+.bar{height:120px;display:flex;align-items:flex-end;gap:8px;margin-top:10px}
+.bar .col{flex:1;text-align:center;font-size:11px;color:#5a7263}
+.bar .fill{background:#2fa35c;border-radius:6px 6px 0 0;margin:0 auto;width:70%}
+.bar .fill2{background:#f2b04a;border-radius:6px 6px 0 0;margin:2px auto 0;width:70%}
+details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
+.msg{font-size:13px;color:#5a7263;margin-top:8px;white-space:pre-wrap}
+.datebar{display:flex;gap:8px;align-items:center;margin-bottom:14px}
+.datebar input{margin:0}
+</style>
+</head>
+<body>
+<header><h1>营养记录</h1><p id="todayLabel"></p></header>
+<main>
+<section id="tab-board">
+  <div class="datebar"><button class="ghost small" onclick="shiftDay(-1)">‹ 前一天</button><input type="date" id="datePick" onchange="render()"><button class="ghost small" onclick="shiftDay(1)">后一天 ›</button></div>
+  <div class="card"><div style="font-size:13px;color:#5a7263">当日热量（千卡）</div><div class="big" id="sumKcal">0</div>
+    <div class="grid" id="sumGrid"></div></div>
+  <div class="card"><h2>快速记录</h2><div class="quick">
+    <button onclick="openForm('meal')">＋餐食</button><button onclick="openForm('water')">＋水</button>
+    <button onclick="openForm('coffee')">＋咖啡</button><button onclick="openForm('alcohol')">＋酒</button></div>
+    <button style="width:100%;margin-top:10px" onclick="photoRecognize()">📷 拍照识别</button>
+    <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden" onchange="onPhoto(this)">
+    <div class="msg" id="photoMsg"></div></div>
+  <div class="card"><h2>当日记录</h2><div id="recList"></div></div>
+  <div class="card"><h2>近 7 天趋势（热量 / 蛋白质）</h2><div class="bar" id="trend"></div></div>
+  <div class="card"><h2>全营养当日累计</h2><div id="allNutrients"></div></div>
+</section>
+
+<section id="tab-form" class="hidden">
+  <div class="card"><h2 id="formTitle">新增记录</h2>
+    <label>类型</label><select id="fType"><option value="meal">餐食</option><option value="water">水</option><option value="coffee">咖啡</option><option value="alcohol">酒</option></select>
+    <label>名称</label><input id="fName" placeholder="如：早餐 / 一杯水 / 美式咖啡">
+    <div class="two"><div><label>日期</label><input type="date" id="fDate"></div><div><label>时间</label><input type="time" id="fTime"></div></div>
+    <div id="mainFields"></div>
+    <details><summary>展开全部 40 项营养</summary><div id="allFields"></div></details>
+    <button style="width:100%" onclick="saveRecord()">保存</button>
+    <button class="ghost" style="width:100%;margin-top:8px" onclick="showTab('board')">取消</button>
+    <div class="msg" id="formMsg"></div>
+  </div>
+</section>
+
+<section id="tab-settings" class="hidden">
+  <div class="card"><h2>拍照识别设置</h2>
+    <p class="msg">识别使用你自己的 OpenAI 兼容 API。Key 只保存在本机，不会上传到任何仓库。</p>
+    <label>Base URL</label><input id="sBase" placeholder="https://api-maas.teleai.com.cn/v1">
+    <label>API Key</label><input id="sKey" type="password" placeholder="填你自己的 Key">
+    <label>视觉模型名</label><input id="sModel" placeholder="如 xing-vl2.0（以你的平台为准）">
+    <button style="width:100%" onclick="saveSettings()">保存设置</button>
+    <div class="msg" id="setMsg"></div></div>
+  <div class="card"><h2>自动同步到 Muse（GitHub 私有仓库）</h2>
+    <p class="msg">记录新增/编辑/删除后自动推送到你的 GitHub 私有仓库，Muse 侧定时拉取合并。Token 只保存在本机，不进源码。建议用 Fine-grained token，只授权同步仓库的 Contents 读写。</p>
+    <label>GitHub 用户名</label><input id="gOwner" placeholder="如 luxu020514">
+    <label>私有仓库名</label><input id="gRepo" placeholder="如 nutrition-data（私有）">
+    <label>文件路径</label><input id="gPath" placeholder="records.json">
+    <label>GitHub Token</label><input id="gToken" type="password" placeholder="填你自己的 Token">
+    <label><input type="checkbox" id="gAuto" style="width:auto"> 开启自动同步</label>
+    <button style="width:100%;margin-top:8px" onclick="saveSyncSettings()">保存同步设置</button>
+    <button class="ghost" style="width:100%;margin-top:8px" onclick="syncNow(true)">立即同步</button>
+    <div class="msg" id="syncMsg"></div></div>
+  <div class="card"><h2>导入 / 导出 JSON</h2>
+    <p class="msg">导出为记录数组 JSON；导入可粘贴记录数组，或单条营养 JSON（聊天入账格式，如 {"kcal":500,"protein_g":25}）。</p>
+    <textarea id="ioText" rows="6" placeholder="粘贴 JSON 到这里导入，或点导出生成"></textarea>
+    <div class="two"><button onclick="exportJSON()">导出（复制）</button><button class="ghost" onclick="importJSON()">导入</button></div>
+    <div class="msg" id="ioMsg"></div></div>
+  <div class="card"><h2>关于</h2><p class="msg">营养记录 v1.1.0，数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p></div>
+</section>
+</main>
+<nav>
+  <button id="nav-board" class="on" onclick="showTab('board')">看板</button>
+  <button id="nav-form" onclick="openForm('meal')">记录</button>
+  <button id="nav-settings" onclick="showTab('settings')">设置</button>
+</nav>
+<script>
+const NUTRIENTS=[
+["kcal","热量","千卡"],["protein_g","蛋白质","克"],["carbs_g","碳水化合物","克"],["fat_g","总脂肪","克"],
+["saturated_fat_g","饱和脂肪","克"],["monounsaturated_fat_g","单不饱和脂肪","克"],["polyunsaturated_fat_g","多不饱和脂肪","克"],
+["fiber_g","膳食纤维","克"],["sugar_g","糖","克"],["cholesterol_mg","胆固醇","毫克"],["sodium_mg","钠","毫克"],
+["potassium_mg","钾","毫克"],["water_ml","水","毫升"],["caffeine_mg","咖啡因","毫克"],
+["vitamin_a_mcg","维生素A","微克"],["vitamin_b6_mg","维生素B6","毫克"],["vitamin_b12_mcg","维生素B12","微克"],
+["vitamin_c_mg","维生素C","毫克"],["vitamin_d_mcg","维生素D","微克"],["vitamin_e_mg","维生素E","毫克"],
+["vitamin_k_mcg","维生素K","微克"],["thiamin_mg","硫胺素","毫克"],["riboflavin_mg","核黄素","毫克"],
+["niacin_mg","烟酸","毫克"],["folate_mcg","叶酸","微克"],["biotin_mcg","生物素","微克"],
+["pantothenic_acid_mg","泛酸","毫克"],["calcium_mg","钙","毫克"],["iron_mg","铁","毫克"],
+["phosphorus_mg","磷","毫克"],["iodine_mcg","碘","微克"],["magnesium_mg","镁","毫克"],["zinc_mg","锌","毫克"],
+["selenium_mcg","硒","微克"],["copper_mg","铜","毫克"],["manganese_mg","锰","毫克"],["chromium_mcg","铬","微克"],
+["molybdenum_mcg","钼","微克"],["chloride_mg","氯化物","毫克"],["alcohol_drinks","酒精饮料","杯"]];
+const MAIN=["kcal","protein_g","carbs_g","fat_g","water_ml","caffeine_mg","alcohol_drinks"];
+const TYPE_NAME={meal:"餐食",water:"水",coffee:"咖啡",alcohol:"酒"};
+const LS_KEY="nutrition_records_v1", LS_SET="nutrition_settings_v1";
+let editId=null;
+
+function seedIfNeeded(){
+  if(localStorage.getItem(LS_KEY)!==null) return;
+  const seed=window.__SEED__||[];
+  localStorage.setItem(LS_KEY,JSON.stringify(seed));
+}
+function load(){try{return JSON.parse(localStorage.getItem(LS_KEY)||"[]")}catch(e){return[]}}
+function store(r){localStorage.setItem(LS_KEY,JSON.stringify(r));scheduleSync()}
+function todayStr(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function nowTime(){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
+function fmt(v){if(v===undefined||v===null||v==="")return"0";const n=Number(v);return Number.isInteger(n)?String(n):String(Math.round(n*100)/100)}
+function sumDay(records,date){
+  const s={};NUTRIENTS.forEach(([k])=>s[k]=0);
+  records.filter(r=>r.date===date).forEach(r=>{NUTRIENTS.forEach(([k])=>{const v=Number((r.nutrients||{})[k]);if(!isNaN(v))s[k]+=v})});
+  return s;
+}
+function showTab(t){
+  ["board","form","settings"].forEach(x=>{
+    document.getElementById("tab-"+x).classList.toggle("hidden",x!==t);
+    const nav=document.getElementById("nav-"+x);if(nav)nav.classList.toggle("on",x===t);
+  });
+  if(t==="board")render();
+  window.scrollTo(0,0);
+}
+function shiftDay(n){
+  const p=document.getElementById("datePick");const d=new Date(p.value+"T12:00:00");d.setDate(d.getDate()+n);p.value=todayStr(d);render();
+}
+function render(){
+  const date=document.getElementById("datePick").value||todayStr();
+  const records=load();const s=sumDay(records,date);
+  document.getElementById("sumKcal").textContent=fmt(s.kcal);
+  const grid=[["protein_g","蛋白质(克)"],["carbs_g","碳水(克)"],["fat_g","脂肪(克)"],["water_ml","水分(毫升)"],["caffeine_mg","咖啡因(毫克)"],["alcohol_drinks","酒精(杯)"]];
+  document.getElementById("sumGrid").innerHTML=grid.map(([k,l])=>`<div class="stat"><b>${fmt(s[k])}</b><span>${l}</span></div>`).join("");
+  const day=records.filter(r=>r.date===date).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  document.getElementById("recList").innerHTML=day.length?day.map(r=>{
+    const n=r.nutrients||{};
+    return `<div class="rec"><div class="t">${escapeHtml(r.name||TYPE_NAME[r.type]||"记录")}</div>
+    <div class="m">${TYPE_NAME[r.type]||r.type} · ${r.time||""} · ${fmt(n.kcal)} 千卡 · 蛋白 ${fmt(n.protein_g)} 克 · 水 ${fmt(n.water_ml)} 毫升</div>
+    <div class="ops"><button class="ghost small" onclick="editRecord(${r.id})">编辑</button>
+    <button class="ghost small" onclick="copyRecordJSON(${r.id})">复制入账 JSON</button>
+    <button class="danger small" onclick="deleteRecord(${r.id})">删除</button></div></div>`;
+  }).join(""):'<p class="msg">这一天还没有记录。</p>';
+  document.getElementById("allNutrients").innerHTML=NUTRIENTS.map(([k,l,u])=>
+    `<div class="row"><span>${l}</span><span class="v">${fmt(s[k])} ${u}</span></div>`).join("");
+  // trend 7 days ending at selected date
+  const base=new Date(date+"T12:00:00");const days=[];
+  for(let i=6;i>=0;i--){const d=new Date(base);d.setDate(d.getDate()-i);const ds=todayStr(d);days.push({ds,s:sumDay(records,ds)})}
+  const maxK=Math.max(1,...days.map(d=>d.s.kcal)),maxP=Math.max(1,...days.map(d=>d.s.protein_g));
+  document.getElementById("trend").innerHTML=days.map(d=>
+    `<div class="col"><div>${fmt(d.s.kcal)}</div><div class="fill" style="height:${Math.max(2,d.s.kcal/maxK*70)}px"></div>
+     <div class="fill2" style="height:${Math.max(2,d.s.protein_g/maxP*30)}px"></div><div>${d.ds.slice(5)}</div></div>`).join("");
+}
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function fieldHtml(k){
+  const n=NUTRIENTS.find(x=>x[0]===k);
+  return `<div><label>${n[1]}（${n[2]}）</label><input type="number" step="any" min="0" id="n_${k}" placeholder="0"></div>`;
+}
+function buildFields(){
+  document.getElementById("mainFields").innerHTML='<div class="two">'+MAIN.map(fieldHtml).join("")+"</div>";
+  document.getElementById("allFields").innerHTML='<div class="two">'+NUTRIENTS.filter(([k])=>!MAIN.includes(k)).map(([k])=>fieldHtml(k)).join("")+"</div>";
+}
+function openForm(type,prefill){
+  editId=null;buildFields();
+  document.getElementById("formTitle").textContent="新增"+(TYPE_NAME[type]||"记录");
+  document.getElementById("fType").value=type||"meal";
+  document.getElementById("fName").value="";
+  document.getElementById("fDate").value=document.getElementById("datePick").value||todayStr();
+  document.getElementById("fTime").value=nowTime();
+  document.getElementById("formMsg").textContent="";
+  if(prefill)applyPrefill(prefill);
+  showTab("form");
+}
+function applyPrefill(p){
+  if(p.type)document.getElementById("fType").value=p.type;
+  if(p.name)document.getElementById("fName").value=p.name;
+  const n=p.nutrients||p;
+  NUTRIENTS.forEach(([k])=>{const el=document.getElementById("n_"+k);if(el&&n[k]!==undefined&&n[k]!==null)el.value=n[k]});
+}
+function collectNutrients(){
+  const n={};NUTRIENTS.forEach(([k])=>{const el=document.getElementById("n_"+k);if(el&&el.value!==""){const v=Number(el.value);if(!isNaN(v))n[k]=v}});
+  return n;
+}
+function saveRecord(){
+  const records=load();
+  const rec={id:editId||Date.now(),type:document.getElementById("fType").value,
+    name:document.getElementById("fName").value.trim()||TYPE_NAME[document.getElementById("fType").value],
+    date:document.getElementById("fDate").value||todayStr(),time:document.getElementById("fTime").value||nowTime(),
+    nutrients:collectNutrients(),updatedAt:Date.now()};
+  if(editId){const i=records.findIndex(r=>r.id===editId);if(i>=0)records[i]=rec;else records.push(rec)}
+  else records.push(rec);
+  store(records);
+  document.getElementById("datePick").value=rec.date;
+  showTab("board");
+}
+function editRecord(id){
+  const r=load().find(x=>x.id===id);if(!r)return;
+  openForm(r.type);editId=id;
+  document.getElementById("formTitle").textContent="编辑记录";
+  document.getElementById("fName").value=r.name||"";
+  document.getElementById("fDate").value=r.date;document.getElementById("fTime").value=r.time||"";
+  applyPrefill(r);
+}
+function deleteRecord(id){
+  if(!confirm("删除这条记录？"))return;
+  addTombstone(id);store(load().filter(r=>r.id!==id));render();
+}
+function copyText(t){
+  if(window.AndroidBridge&&AndroidBridge.copyText){AndroidBridge.copyText(t);return}
+  if(navigator.clipboard)navigator.clipboard.writeText(t);
+}
+function copyRecordJSON(id){
+  const r=load().find(x=>x.id===id);if(!r)return;
+  copyText(JSON.stringify(r.nutrients||{}));
+  alert("入账 JSON 已复制");
+}
+function exportJSON(){
+  const t=JSON.stringify(load(),null,2);
+  document.getElementById("ioText").value=t;copyText(t);
+  document.getElementById("ioMsg").textContent="已导出并复制，共 "+load().length+" 条。";
+}
+function importJSON(){
+  const t=document.getElementById("ioText").value.trim();if(!t)return;
+  try{
+    const data=JSON.parse(t);const records=load();let added=0;
+    if(Array.isArray(data)){
+      data.forEach(r=>{if(r&&typeof r==="object"){records.push({id:Date.now()+added,type:r.type||"meal",name:r.name||"导入记录",date:r.date||todayStr(),time:r.time||nowTime(),nutrients:r.nutrients||{}});added++}});
+    }else if(data&&typeof data==="object"){
+      const n={};NUTRIENTS.forEach(([k])=>{if(data[k]!==undefined)n[k]=Number(data[k])});
+      records.push({id:Date.now(),type:"meal",name:"导入记录",date:todayStr(),time:nowTime(),nutrients:n});added=1;
+    }
+    store(records);render();
+    document.getElementById("ioMsg").textContent="导入成功，新增 "+added+" 条。";
+  }catch(e){document.getElementById("ioMsg").textContent="导入失败：JSON 格式不对。"}
+}
+function loadSettings(){
+  let s={};try{s=JSON.parse(localStorage.getItem(LS_SET)||"{}")}catch(e){}
+  document.getElementById("sBase").value=s.base||"https://api-maas.teleai.com.cn/v1";
+  document.getElementById("sKey").value=s.key||"";
+  document.getElementById("sModel").value=s.model||"xing-vl2.0";
+  return s;
+}
+function saveSettings(){
+  const s={base:document.getElementById("sBase").value.trim().replace(/\/$/,""),
+    key:document.getElementById("sKey").value.trim(),model:document.getElementById("sModel").value.trim()};
+  localStorage.setItem(LS_SET,JSON.stringify(s));
+  document.getElementById("setMsg").textContent="已保存到本机。";
+}
+function photoRecognize(){
+  const s=loadSettings();
+  if(!s.key){document.getElementById("photoMsg").textContent="还没填 API Key，先去「设置」填你自己的 Key；也可以手动记录。";showTab("settings");return}
+  document.getElementById("photoInput").click();
+}
+async function onPhoto(input){
+  const file=input.files&&input.files[0];if(!file)return;
+  const msg=document.getElementById("photoMsg");msg.textContent="识别中…";
+  try{
+    const dataUrl=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
+    const s=loadSettings();
+    const keys=NUTRIENTS.map(([k])=>k).join(", ");
+    const prompt="识别照片里的餐食/水/咖啡/酒，估算营养。只输出一个 JSON 对象，不要解释，格式：{\"type\":\"meal|water|coffee|alcohol\",\"name\":\"名称\",\"nutrients\":{...}}。nutrients 键只能从这些里选，能估的都给："+keys+"。数值是估算约数。";
+    const resp=await fetch(s.base+"/chat/completions",{method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.key},
+      body:JSON.stringify({model:s.model,messages:[{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url:dataUrl}}]}]})});
+    if(!resp.ok)throw new Error("API 返回 "+resp.status);
+    const j=await resp.json();
+    const text=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"";
+    const m=text.match(/\{[\s\S]*\}/);if(!m)throw new Error("没解析出 JSON");
+    const parsed=JSON.parse(m[0]);
+    msg.textContent="识别完成，请核对后保存。";
+    openForm(parsed.type||"meal",parsed);
+    document.getElementById("formMsg").textContent="拍照识别估算，请核对修改后保存。";
+  }catch(e){msg.textContent="识别失败："+e.message+"。可手动记录。"}
+  input.value="";
+}
+
+// ---- GitHub 私有仓库自动同步 ----
+const LS_SYNC="nutrition_sync_v1", LS_TOMB="nutrition_tombstones_v1";
+let syncTimer=null, syncing=false;
+function loadSync(){try{return JSON.parse(localStorage.getItem(LS_SYNC)||"{}")}catch(e){return{}}}
+function loadTomb(){try{return JSON.parse(localStorage.getItem(LS_TOMB)||"[]")}catch(e){return[]}}
+function addTombstone(id){const t=loadTomb().filter(x=>x.id!==id);t.push({id:id,at:Date.now()});localStorage.setItem(LS_TOMB,JSON.stringify(t))}
+function saveSyncSettings(){
+  const s={owner:document.getElementById("gOwner").value.trim(),repo:document.getElementById("gRepo").value.trim(),
+    path:document.getElementById("gPath").value.trim()||"records.json",token:document.getElementById("gToken").value.trim(),
+    auto:document.getElementById("gAuto").checked};
+  localStorage.setItem(LS_SYNC,JSON.stringify(s));
+  document.getElementById("syncMsg").textContent="同步设置已保存到本机。";
+  if(s.auto)syncNow(false);
+}
+function fillSyncSettings(){const s=loadSync();
+  document.getElementById("gOwner").value=s.owner||"";document.getElementById("gRepo").value=s.repo||"";
+  document.getElementById("gPath").value=s.path||"records.json";document.getElementById("gToken").value=s.token||"";
+  document.getElementById("gAuto").checked=!!s.auto;}
+function scheduleSync(){const s=loadSync();if(!s.auto||!s.token||!s.owner||!s.repo)return;
+  clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(false),1500)}
+function recKey(r){return r.id!==undefined&&r.id!==null?("id:"+r.id):("k:"+r.date+"|"+r.time+"|"+r.name+"|"+r.type)}
+function mergeData(localRecs,localTomb,remote){
+  const remoteRecs=Array.isArray(remote)?remote:((remote&&remote.records)||[]);
+  const remoteTomb=(remote&&remote.deleted)||[];
+  const tomb={};[...remoteTomb,...localTomb].forEach(t=>{if(!tomb[t.id]||t.at>tomb[t.id])tomb[t.id]=t.at});
+  const map={};
+  [...remoteRecs,...localRecs].forEach(r=>{const k=recKey(r);const cur=map[k];
+    if(!cur||(r.updatedAt||0)>=(cur.updatedAt||0))map[k]=r});
+  const records=Object.values(map).filter(r=>!(tomb[r.id]&&(r.updatedAt||0)<=tomb[r.id]))
+    .sort((a,b)=>((a.date+a.time)<(b.date+b.time)?-1:1));
+  const deleted=Object.keys(tomb).map(id=>({id:isNaN(Number(id))?id:Number(id),at:tomb[id]}));
+  return {records:records,deleted:deleted,updatedAt:Date.now()};
+}
+function b64encodeUtf8(str){return btoa(unescape(encodeURIComponent(str)))}
+function b64decodeUtf8(b64){return decodeURIComponent(escape(atob(b64.replace(/\n/g,""))))}
+async function syncNow(manual){
+  const s=loadSync();const msg=document.getElementById("syncMsg");
+  if(!s.token||!s.owner||!s.repo){if(manual)msg.textContent="先填 GitHub 用户名、私有仓库名和 Token。";return}
+  if(syncing)return;syncing=true;
+  const api="https://api.github.com/repos/"+encodeURIComponent(s.owner)+"/"+encodeURIComponent(s.repo)+"/contents/"+(s.path||"records.json").split("/").map(encodeURIComponent).join("/");
+  const headers={"Authorization":"Bearer "+s.token,"Accept":"application/vnd.github+json","Content-Type":"application/json"};
+  try{
+    if(manual)msg.textContent="同步中…";
+    let sha=null,remote={records:[],deleted:[]};
+    const getResp=await fetch(api,{headers:headers});
+    if(getResp.ok){const j=await getResp.json();sha=j.sha;try{remote=JSON.parse(b64decodeUtf8(j.content||""))}catch(e){}}
+    else if(getResp.status!==404)throw new Error("读取仓库失败 "+getResp.status);
+    const merged=mergeData(load(),loadTomb(),remote);
+    const body={message:"nutrition sync "+new Date().toISOString(),content:b64encodeUtf8(JSON.stringify(merged,null,2))};
+    if(sha)body.sha=sha;
+    const putResp=await fetch(api,{method:"PUT",headers:headers,body:JSON.stringify(body)});
+    if(!putResp.ok)throw new Error("推送失败 "+putResp.status);
+    localStorage.setItem(LS_KEY,JSON.stringify(merged.records));
+    localStorage.setItem(LS_TOMB,JSON.stringify(merged.deleted));
+    render();
+    msg.textContent="已同步 "+new Date().toLocaleTimeString()+"，共 "+merged.records.length+" 条。";
+  }catch(e){msg.textContent="同步失败："+e.message+"。记录已保存在本机，联网后会自动重试。"}
+  syncing=false;
+}
+
+seedIfNeeded();
+document.getElementById("datePick").value=todayStr();
+document.getElementById("todayLabel").textContent=todayStr()+" · 数据保存在本机";
+loadSettings();fillSyncSettings();render();scheduleSync();
+</script>
+</body>
+</html>
