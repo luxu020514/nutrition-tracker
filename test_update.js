@@ -26,7 +26,7 @@ assert.strictEqual(compareVersion("v1.4.0", "1.4.0"), 0);
 assert.strictEqual(compareVersion("v1.4.1", "1.4.0"), 1);
 assert.strictEqual(compareVersion("v1.4.1", "1.4.1"), 0);
 assert.strictEqual(compareVersion("v1.5.0", "1.4.9"), 1);
-assert.strictEqual(compareVersion("v2.1.0", "1.9.9"), 1);
+assert.strictEqual(compareVersion("v2.2.0", "1.9.9"), 1);
 assert.strictEqual(compareVersion("v1.3.0", "1.4.0"), -1);
 assert.strictEqual(compareVersion("1.4", "1.4.0"), 0);
 assert.strictEqual(compareVersion("garbage", "1.4.0"), 0);

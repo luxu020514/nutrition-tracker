@@ -98,9 +98,14 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
   <div class="card"><h2>快速记录</h2><div class="quick">
     <button onclick="openForm('meal')">＋餐食</button><button onclick="openForm('water')">＋水</button>
     <button onclick="openForm('coffee')">＋咖啡</button><button onclick="openForm('alcohol')">＋酒</button></div>
-    <button style="width:100%;margin-top:10px" onclick="photoRecognize()">📷 拍照识别</button>
+    <div class="two" style="margin-top:10px"><button onclick="photoRecognize()">📷 拍照识别</button><button class="ghost" onclick="barcodeScan()">▦ 扫条形码</button></div>
     <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden" onchange="onPhoto(this)">
-    <div class="msg" id="photoMsg"></div></div>
+    <input type="file" id="barcodeInput" accept="image/*" capture="environment" class="hidden" onchange="onBarcodePhoto(this)">
+    <div class="two" style="margin-top:8px"><div><label>条码（也可手输）</label><input id="barcodeCode" inputmode="numeric" placeholder="如 6901234567890"></div>
+    <div><label>食用量（克/毫升）</label><input id="barcodeQty" type="number" step="any" min="0" value="100"></div></div>
+    <button class="ghost" style="width:100%;margin-top:8px" onclick="barcodeLookup()">按条码查营养预填</button>
+    <p class="msg">扫食品包装条码后联网查询 Open Food Facts 公开食品库，按食用量换算预填，核对后保存；查不到会转手动填写。照片只在本机解码，不上传。</p>
+    <div class="msg" id="photoMsg"></div><div class="msg" id="barcodeMsg"></div></div>
   <div class="card"><h2>常用收藏</h2><div id="favList"></div><div class="msg" id="favMsg"></div></div>
   <div class="card"><h2>当日记录</h2><div id="recList"></div></div>
   <div class="card"><h2>近 7 天趋势（热量 / 蛋白质）</h2><div class="bar" id="trend"></div></div>
@@ -230,7 +235,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v2.1.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v2.2.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -1014,6 +1019,233 @@ async function onPhoto(input){
   input.value="";
 }
 
+
+// ---- 条形码扫码（EAN-8 / UPC-A / EAN-13，本机解码 + Open Food Facts 查询）----
+const BARCODE_L=["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"];
+const BARCODE_G=["0100111","0110011","0011011","0100001","0011101","0111001","0000101","0010001","0001001","0010111"];
+const BARCODE_R=["1110010","1100110","1101100","1000010","1011100","1001110","1010000","1000100","1001000","1110100"];
+const BARCODE_PARITY=["LLLLLL","LLGLGG","LLGGLG","LLGGGL","LGLLGG","LGGLLG","LGGGLL","LGLGLG","LGLGGL","LGGLGL"];
+function normalizeBarcode(code){
+  const c=String(code||"").replace(/[^0-9]/g,"");
+  return [8,12,13].includes(c.length)?c:"";
+}
+function barcodeChecksumValid(code){
+  const c=normalizeBarcode(code);if(!c)return false;
+  const d=c.split("").map(Number);let sum=0;
+  for(let i=0;i<d.length-1;i++){
+    const fromRight=d.length-1-i;
+    sum+=d[i]*(fromRight%2===1?3:1);
+  }
+  return (10-(sum%10))%10===d[d.length-1];
+}
+function decodeEanBits(bits){
+  const b=String(bits||"");
+  if(b.length===95&&b.slice(0,3)==="101"&&b.slice(45,50)==="01010"&&b.slice(92)==="101"){
+    let parity="",left="";
+    for(let i=0;i<6;i++){
+      const chunk=b.slice(3+i*7,10+i*7);
+      let idx=BARCODE_L.indexOf(chunk);
+      if(idx>=0){parity+="L";left+=idx;continue}
+      idx=BARCODE_G.indexOf(chunk);
+      if(idx>=0){parity+="G";left+=idx;continue}
+      return "";
+    }
+    const first=BARCODE_PARITY.indexOf(parity);if(first<0)return "";
+    let right="";
+    for(let i=0;i<6;i++){
+      const idx=BARCODE_R.indexOf(b.slice(50+i*7,57+i*7));
+      if(idx<0)return "";right+=idx;
+    }
+    const code=String(first)+left+right;
+    return barcodeChecksumValid(code)?code:"";
+  }
+  if(b.length===67&&b.slice(0,3)==="101"&&b.slice(31,36)==="01010"&&b.slice(64)==="101"){
+    let code="";
+    for(let i=0;i<4;i++){
+      const idx=BARCODE_L.indexOf(b.slice(3+i*7,10+i*7));
+      if(idx<0)return "";code+=idx;
+    }
+    for(let i=0;i<4;i++){
+      const idx=BARCODE_R.indexOf(b.slice(36+i*7,43+i*7));
+      if(idx<0)return "";code+=idx;
+    }
+    return barcodeChecksumValid(code)?code:"";
+  }
+  return "";
+}
+function decodeBarcodeLine(values){
+  if(!values||values.length<50)return "";
+  let min=255,max=0;
+  values.forEach(v=>{if(v<min)min=v;if(v>max)max=v});
+  if(max-min<40)return "";
+  const threshold=(min+max)/2;
+  const dark=values.map(v=>v<threshold?1:0);
+  let first=dark.indexOf(1),last=dark.lastIndexOf(1);
+  if(first<0||last-first<40)return "";
+  for(const modules of [95,67]){
+    const span=last-first+1,module=span/modules;
+    if(module<0.8)continue;
+    let bits="";
+    for(let i=0;i<modules;i++){
+      const center=Math.floor(first+(i+0.5)*module);
+      let votes=0,count=0;
+      for(let o=-1;o<=1;o++){
+        const x=center+o;
+        if(x>=0&&x<dark.length){votes+=dark[x];count++}
+      }
+      bits+=votes*2>=count?"1":"0";
+    }
+    const code=decodeEanBits(bits)||decodeEanBits(bits.split("").reverse().join(""));
+    if(code)return code;
+  }
+  return "";
+}
+function decodeBarcodeFromPixels(gray,width,height){
+  if(!gray||!width||!height)return "";
+  const rowStep=Math.max(1,Math.floor(height/80));
+  for(let y=Math.floor(height*0.08);y<height*0.92;y+=rowStep){
+    const line=[];
+    for(let x=0;x<width;x++)line.push(gray[y*width+x]);
+    const code=decodeBarcodeLine(line);
+    if(code)return code;
+  }
+  const colStep=Math.max(1,Math.floor(width/80));
+  for(let x=Math.floor(width*0.08);x<width*0.92;x+=colStep){
+    const line=[];
+    for(let y=0;y<height;y++)line.push(gray[y*width+x]);
+    const code=decodeBarcodeLine(line);
+    if(code)return code;
+  }
+  return "";
+}
+function offNumber(nutriments,key){
+  const v=Number((nutriments||{})[key]);
+  return isFinite(v)&&v>=0?v:null;
+}
+function mapOffProduct(product,quantity){
+  const p=product||{},n=p.nutriments||{};
+  const serving=Number(p.serving_quantity);
+  const qty=Number(quantity)>0?Number(quantity):(serving>0?serving:100);
+  const scale=qty/100,out={};
+  const put=(key,value,cap)=>{
+    if(value===null||value===undefined||!isFinite(value))return;
+    const scaled=Math.round(value*scale*1000)/1000;
+    if(scaled>=0&&(cap===undefined||scaled<=cap))out[key]=scaled;
+  };
+  let kcal=offNumber(n,"energy-kcal_100g");
+  if(kcal===null){const kj=offNumber(n,"energy-kj_100g")??offNumber(n,"energy_100g");if(kj!==null)kcal=kj/4.184}
+  put("kcal",kcal,10000);
+  put("protein_g",offNumber(n,"proteins_100g"),1000);
+  put("carbs_g",offNumber(n,"carbohydrates_100g"),1000);
+  put("fat_g",offNumber(n,"fat_100g"),1000);
+  put("saturated_fat_g",offNumber(n,"saturated-fat_100g"),1000);
+  put("monounsaturated_fat_g",offNumber(n,"monounsaturated-fat_100g"),1000);
+  put("polyunsaturated_fat_g",offNumber(n,"polyunsaturated-fat_100g"),1000);
+  put("fiber_g",offNumber(n,"fiber_100g"),1000);
+  put("sugar_g",offNumber(n,"sugars_100g"),1000);
+  const chol=offNumber(n,"cholesterol_100g");if(chol!==null)put("cholesterol_mg",chol*1000,100000);
+  let sodium=offNumber(n,"sodium_100g");
+  if(sodium===null){const salt=offNumber(n,"salt_100g");if(salt!==null)sodium=salt/2.5}
+  if(sodium!==null)put("sodium_mg",sodium*1000,100000);
+  const potassium=offNumber(n,"potassium_100g");if(potassium!==null)put("potassium_mg",potassium*1000,100000);
+  const caffeine=offNumber(n,"caffeine_100g");if(caffeine!==null)put("caffeine_mg",caffeine*1000,10000);
+  const gramsToMg=[["vitamin_b6_mg","vitamin-b6_100g"],["vitamin_c_mg","vitamin-c_100g"],
+    ["vitamin_e_mg","vitamin-e_100g"],["thiamin_mg","vitamin-b1_100g"],["riboflavin_mg","vitamin-b2_100g"],
+    ["niacin_mg","vitamin-b3_100g"],["pantothenic_acid_mg","pantothenic-acid_100g"],
+    ["calcium_mg","calcium_100g"],["iron_mg","iron_100g"],["phosphorus_mg","phosphorus_100g"],
+    ["magnesium_mg","magnesium_100g"],["zinc_mg","zinc_100g"],["copper_mg","copper_100g"],
+    ["manganese_mg","manganese_100g"],["chloride_mg","chloride_100g"]];
+  gramsToMg.forEach(([key,off])=>{const v=offNumber(n,off);if(v!==null)put(key,v*1000,100000)});
+  const gramsToMcg=[["vitamin_a_mcg","vitamin-a_100g"],["vitamin_b12_mcg","vitamin-b12_100g"],
+    ["vitamin_d_mcg","vitamin-d_100g"],["vitamin_k_mcg","vitamin-k_100g"],
+    ["folate_mcg","folates_100g"],["biotin_mcg","biotin_100g"],["iodine_mcg","iodine_100g"],
+    ["selenium_mcg","selenium_100g"],["chromium_mcg","chromium_100g"],["molybdenum_mcg","molybdenum_100g"]];
+  gramsToMcg.forEach(([key,off])=>{const v=offNumber(n,off);if(v!==null)put(key,v*1000000,1000000)});
+  const cats=(p.categories_tags||[]).join(" ").toLowerCase();
+  const rawName=String(p.product_name_zh||p.product_name||p.generic_name||"").trim();
+  const brand=String(p.brands||"").split(",")[0].trim();
+  const name=(brand&&rawName&&!rawName.includes(brand)?brand+" ":"")+(rawName||"条码食品");
+  let type="meal";
+  if(/coffee|咖啡/.test(cats+" "+name))type="coffee";
+  else if(/alcohol|beer|wine|啤酒|葡萄酒|白酒|酒精/.test(cats+" "+name))type="alcohol";
+  else if(/beverage|drink|饮料|饮品/.test(cats))type="water";
+  if(type==="water"||type==="coffee"||type==="alcohol")out.water_ml=Math.round(qty);
+  return {type:type,name:name,nutrients:out,quantity:qty,servingQuantity:serving>0?serving:null};
+}
+async function fetchBarcodeProduct(code,fetchFn,quantity){
+  const c=normalizeBarcode(code);
+  if(!c||!barcodeChecksumValid(c))return {found:false,reason:"invalid",code:c};
+  const fields="code,product_name,product_name_zh,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments";
+  const url="https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(c)+".json?fields="+fields;
+  let resp;
+  try{resp=await (fetchFn||fetch)(url,{headers:{"Accept":"application/json"}})}
+  catch(e){return {found:false,reason:"network",code:c,error:e.message}}
+  if(resp.status===404)return {found:false,reason:"notfound",code:c};
+  if(!resp.ok)return {found:false,reason:"http",code:c,status:resp.status};
+  let data={};try{data=await resp.json()}catch(e){return {found:false,reason:"badjson",code:c}}
+  if(!data.product||data.status===0)return {found:false,reason:"notfound",code:c};
+  const prefill=mapOffProduct(data.product,quantity);
+  return {found:true,code:c,product:data.product,prefill:prefill,
+    hasNutrients:Object.keys(prefill.nutrients).length>0};
+}
+let lastBarcodeProduct=null;
+function barcodeScan(){document.getElementById("barcodeInput").click()}
+async function onBarcodePhoto(input){
+  const msg=document.getElementById("barcodeMsg");const file=input.files&&input.files[0];
+  if(!file)return;
+  msg.textContent="正在本机解码条码…";
+  try{
+    const url=URL.createObjectURL(file);
+    const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=url});
+    const scale=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    URL.revokeObjectURL(url);
+    const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    const gray=new Uint8Array(canvas.width*canvas.height);
+    for(let i=0,p=0;i<data.length;i+=4,p++)gray[p]=(data[i]*299+data[i+1]*587+data[i+2]*114)/1000;
+    const code=decodeBarcodeFromPixels(gray,canvas.width,canvas.height);
+    if(!code){msg.textContent="没识别出条码：请让条码占满画面、光线充足再拍，或在上方手输条码数字。";return}
+    document.getElementById("barcodeCode").value=code;
+    msg.textContent="已识别条码 "+code+"，正在查询…";
+    await barcodeLookup();
+  }catch(e){msg.textContent="条码照片读取失败："+e.message+"。可手输条码数字查询。"}
+  input.value="";
+}
+async function barcodeLookup(){
+  const msg=document.getElementById("barcodeMsg");
+  const code=normalizeBarcode(document.getElementById("barcodeCode").value);
+  const qty=Number(document.getElementById("barcodeQty").value);
+  if(!code||!barcodeChecksumValid(code)){
+    msg.textContent="条码不对：请填 8 / 12 / 13 位数字，并核对最后一位校验码。";return;
+  }
+  if(lastBarcodeProduct&&lastBarcodeProduct.code===code&&qty>0){
+    const prefill=mapOffProduct(lastBarcodeProduct.product,qty);
+    openForm(prefill.type,prefill);
+    document.getElementById("formMsg").textContent="条码 "+code+" 已按 "+qty+" 克/毫升换算预填，请核对包装营养表后保存。";
+    return;
+  }
+  msg.textContent="正在查询条码 "+code+"…";
+  const result=await fetchBarcodeProduct(code,null,qty>0?qty:null);
+  if(result.found){
+    lastBarcodeProduct={code:code,product:result.product};
+    if(result.prefill.servingQuantity&&!(qty>0))document.getElementById("barcodeQty").value=result.prefill.quantity;
+    openForm(result.prefill.type,result.prefill);
+    document.getElementById("formMsg").textContent=result.hasNutrients?
+      "条码 "+code+" 查到了，已按 "+result.prefill.quantity+" 克/毫升换算预填（来源 Open Food Facts），请核对包装营养表后保存。改食用量可回看板改数量再点查询。":
+      "条码 "+code+" 查到产品但没有营养数据，已预填名称，请按包装营养表手动填写后保存。";
+    return;
+  }
+  lastBarcodeProduct=null;
+  openForm("meal",{type:"meal",name:"条码 "+code,nutrients:{}});
+  document.getElementById("formMsg").textContent=result.reason==="network"||result.reason==="http"?
+    "条码 "+code+" 查询失败（网络或食品库暂时不可用），已转手动填写，请按包装营养表填写后保存。":
+    "条码 "+code+" 在食品库里没查到，已转手动填写，请按包装营养表填写名称和营养后保存。";
+}
+
 // ---- GitHub 私有仓库自动同步 ----
 const LS_SYNC="nutrition_sync_v1", LS_TOMB="nutrition_tombstones_v1";
 let syncTimer=null, syncing=false;
@@ -1143,7 +1375,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="2.1.0";
+const APP_VERSION="2.2.0";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";

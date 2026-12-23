@@ -1,14 +1,14 @@
-// v2.1.0 液态玻璃 UI 静态回归测试
+// v2.2.0 液态玻璃 UI 静态回归测试
 const fs = require("fs");
 const assert = require("assert");
 const html = fs.readFileSync("app/src/main/assets/index.html", "utf8");
 const manifest = fs.readFileSync("app/src/main/AndroidManifest.xml", "utf8");
 
 // 版本
-assert(html.includes('const APP_VERSION="2.1.0"'), "APP_VERSION 2.1.0");
-assert(html.includes("v2.1.0"), "version label");
-assert(manifest.includes('android:versionCode="16"'));
-assert(manifest.includes('android:versionName="2.1.0"'));
+assert(html.includes('const APP_VERSION="2.2.0"'), "APP_VERSION 2.2.0");
+assert(html.includes("v2.2.0"), "version label");
+assert(manifest.includes('android:versionCode="17"'));
+assert(manifest.includes('android:versionName="2.2.0"'));
 
 // 玻璃核心样式
 for (const s of ["backdrop-filter:blur(", "saturate(", "linear-gradient(160deg", "radial-gradient(",
