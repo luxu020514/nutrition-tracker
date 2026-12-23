@@ -153,9 +153,9 @@ for (const s of ["历史搜索与复制昨天", "histQuery", "renderHistorySearc
                  "copyYesterday()", "copyYestCheck"]) {
   assert(html.includes(s), "missing wiring " + s);
 }
-assert(html.includes('const APP_VERSION="2.6.0"'), "APP_VERSION 2.6.0");
-assert(html.includes("v2.6.0"), "version label 2.6.0");
-assert(manifest.includes('android:versionCode="22"'), "versionCode 22");
-assert(manifest.includes('android:versionName="2.6.0"'), "versionName 2.6.0");
+assert(html.includes('const APP_VERSION="2.7.0"'), "APP_VERSION 2.7.0");
+assert(html.includes("v2.7.0"), "version label 2.7.0");
+assert(manifest.includes('android:versionCode="23"'), "versionCode 23");
+assert(manifest.includes('android:versionName="2.7.0"'), "versionName 2.7.0");
 console.log("wiring ok");
 console.log("ALL PASS");

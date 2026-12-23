@@ -5,10 +5,10 @@ const html = fs.readFileSync("app/src/main/assets/index.html", "utf8");
 const manifest = fs.readFileSync("app/src/main/AndroidManifest.xml", "utf8");
 
 // 版本
-assert(html.includes('const APP_VERSION="2.6.0"'), "APP_VERSION 2.6.0");
-assert(html.includes("v2.6.0"), "version label");
-assert(manifest.includes('android:versionCode="22"'));
-assert(manifest.includes('android:versionName="2.6.0"'));
+assert(html.includes('const APP_VERSION="2.7.0"'), "APP_VERSION 2.7.0");
+assert(html.includes("v2.7.0"), "version label");
+assert(manifest.includes('android:versionCode="23"'));
+assert(manifest.includes('android:versionName="2.7.0"'));
 
 // 玻璃核心样式
 for (const s of ["backdrop-filter:blur(", "saturate(", "linear-gradient(160deg", "radial-gradient(",

@@ -101,11 +101,15 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
     <div class="two" style="margin-top:10px"><button onclick="photoRecognize()">📷 拍照识别</button><button class="ghost" onclick="barcodeScan()">▦ 扫条形码</button></div>
     <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden" onchange="onPhoto(this)">
     <input type="file" id="barcodeInput" accept="image/*" capture="environment" class="hidden" onchange="onBarcodePhoto(this)">
+    <input type="file" id="labelInput" accept="image/*" capture="environment" class="hidden" onchange="onLabelPhoto(this)">
     <div class="two" style="margin-top:8px"><div><label>条码（也可手输）</label><input id="barcodeCode" inputmode="numeric" placeholder="如 6901234567890"></div>
     <div><label>食用量（克/毫升）</label><input id="barcodeQty" type="number" step="any" min="0" value="100"></div></div>
     <div class="two" style="margin-top:8px"><button class="ghost" onclick="barcodeLookup()">按条码查营养预填</button><button class="ghost" onclick="barcodeLookup(true)">重新联网查询</button></div>
     <p class="msg">扫食品包装条码后查询营养预填：扫过/查过的商品会存到本机缓存，再扫同一条码直接秒出、不联网；没缓存才联网查询 Open Food Facts 公开食品库。按食用量换算，核对后保存；查不到会转手动填写。照片只在本机解码，不上传。</p>
-    <div class="msg" id="photoMsg"></div><div class="msg" id="barcodeMsg"></div><div class="msg" id="barcodeCacheInfo"></div></div>
+    <div class="two" style="margin-top:8px"><div><label>成分表实际食用量（克/毫升，可不填）</label><input id="labelQty" type="number" step="any" min="0" placeholder="不填按每份/每100"></div>
+    <button class="ghost" style="align-self:end" onclick="labelRecognize()">▤ 拍营养成分表</button></div>
+    <p class="msg">条码查不到时，拍包装上的营养成分表，用你自己的 AI 接口读出印刷数值预填；填了实际食用量会按每100克/每份自动换算，没填按每份（无每份量则按每100克/毫升）预填，核对包装后保存。照片只发送到你配置的 AI 接口。</p>
+    <div class="msg" id="photoMsg"></div><div class="msg" id="barcodeMsg"></div><div class="msg" id="labelMsg"></div><div class="msg" id="barcodeCacheInfo"></div></div>
   <div class="card"><h2>常用收藏</h2><div id="favList"></div><div class="msg" id="favMsg"></div></div>
   <div class="card"><h2>套餐模板</h2><div id="comboList"></div>
     <label>套餐名称</label><input id="comboName" placeholder="如：常吃早餐套餐">
@@ -261,7 +265,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v2.6.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v2.7.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -1380,6 +1384,75 @@ async function onPhoto(input){
 }
 
 
+// ---- 营养成分表拍照识别（用户 AI 接口读印刷值 + 按食用量换算）----
+function nutritionLabelPrompt(){
+  const keys=NUTRIENTS.map(([k])=>k).join(", ");
+  return "读取照片中食品包装的营养成分表，只抄印刷数值、不要估算缺失项。只输出一个 JSON 对象，不要解释，格式："
+    +"{\"type\":\"meal|water|coffee|alcohol\",\"name\":\"产品名称（看不清填包装食品）\","
+    +"\"basis\":\"per100g|per100ml|per_serving\",\"basis_quantity\":100,\"serving_quantity\":每份克数或毫升数或null,"
+    +"\"nutrients\":{...}}。nutrients 是成分表基准量（每100克/每100毫升/每份）对应的数值，键只能从这些里选："+keys+"。"
+    +"能量若印的是千焦 kJ，换算成千卡填 kcal（kJ 除以 4.184）；钠填 sodium_mg（毫克）；NRV% 不要填；"
+    +"basis_quantity：每100克/毫升填 100，每份填每份的克数/毫升数（没印填 null）；serving_quantity 填每份量，没印填 null。"
+    +"type 一般填 meal，明显是咖啡/酒/水才填 coffee/alcohol/water。";
+}
+function scaleNutritionLabel(parsed,quantity){
+  if(!parsed||typeof parsed!=="object")return null;
+  const basis=["per100g","per100ml","per_serving"].includes(parsed.basis)?parsed.basis:"per100g";
+  let basisQty=Number(parsed.basis_quantity);
+  if(!(basisQty>0))basisQty=Number(parsed.serving_quantity);
+  if(!(basisQty>0))basisQty=basis==="per_serving"?null:100;
+  const qty=Number(quantity);
+  const scale=(qty>0&&basisQty>0)?qty/basisQty:1;
+  const src=(parsed.nutrients&&typeof parsed.nutrients==="object")?parsed.nutrients:{};
+  const nutrients={};
+  NUTRIENTS.forEach(([k])=>{
+    const v=Number(src[k]);
+    if(src[k]!==undefined&&src[k]!==null&&src[k]!==""&&isFinite(v)&&v>=0)
+      nutrients[k]=Math.round(v*scale*1000)/1000;
+  });
+  if(nutrients.kcal===undefined&&isFinite(Number(src.energy_kj))&&Number(src.energy_kj)>=0)
+    nutrients.kcal=Math.round(Number(src.energy_kj)/4.184*scale*1000)/1000;
+  if(!Object.keys(nutrients).length)return null;
+  const type=["meal","water","coffee","alcohol"].includes(parsed.type)?parsed.type:"meal";
+  const name=String(parsed.name||"").trim()||"包装食品";
+  const basisText=basis==="per_serving"?(basisQty?"每份 "+basisQty+" 克/毫升":"每份")
+    :(basis==="per100ml"?"每100毫升":"每100克");
+  const note=(qty>0&&basisQty>0)
+    ?"成分表为"+basisText+"，已按实际食用量 "+qty+" 克/毫升换算预填"
+    :"已按成分表"+basisText+"预填（未填实际食用量）";
+  return {type:type,name:name,nutrients:nutrients,scale:scale,basis:basis,
+    basisQuantity:basisQty,quantity:(qty>0?qty:basisQty),note:note};
+}
+function labelRecognize(){
+  const s=Object.assign({base:"https://api-maas.teleai.com.cn/v1",model:"xing-vl2.0"},readSettings());
+  if(!s.key){document.getElementById("labelMsg").textContent="还没填 API Key，先去「设置 → AI 识别」填你自己的 Key；也可以手动记录。";showTab("settings");openSettingsPage("ai");return}
+  document.getElementById("labelInput").click();
+}
+async function onLabelPhoto(input){
+  const file=input.files&&input.files[0];if(!file)return;
+  const msg=document.getElementById("labelMsg");msg.textContent="成分表识别中…";
+  try{
+    const dataUrl=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
+    const s=Object.assign({base:"https://api-maas.teleai.com.cn/v1",model:"xing-vl2.0"},readSettings());
+    s.base=normalizeAiBaseUrl(s.base);
+    const resp=await nativeHttpFetch(s.base+"/chat/completions",{method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.key,"Accept":"application/json"},
+      body:JSON.stringify({model:s.model,messages:[{role:"user",content:[{type:"text",text:nutritionLabelPrompt()},{type:"image_url",image_url:{url:dataUrl}}]}]})});
+    let j=null;
+    try{j=await resp.json()}catch(e){j=null}
+    if(!resp.ok)throw new Error(aiHttpErrorMessage(resp.status,j));
+    if(!j)throw new Error("API 返回格式不对");
+    const text=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"";
+    const m=text.match(/\{[\s\S]*\}/);if(!m)throw new Error("没解析出 JSON");
+    const prefill=scaleNutritionLabel(JSON.parse(m[0]),document.getElementById("labelQty").value);
+    if(!prefill)throw new Error("没读到成分表数值，请拍正、拍全营养成分表再试");
+    msg.textContent="成分表识别完成，请核对后保存。";
+    openForm(prefill.type,prefill);
+    document.getElementById("formMsg").textContent=prefill.note+"，请对照包装核对修改后保存。";
+  }catch(e){msg.textContent="成分表识别失败："+e.message+"。可手动记录。"}
+  input.value="";
+}
+
 // ---- 条形码扫码（EAN-8 / UPC-A / EAN-13，本机解码 + Open Food Facts 查询）----
 const BARCODE_L=["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"];
 const BARCODE_G=["0100111","0110011","0011011","0100001","0011101","0111001","0000101","0010001","0001001","0010111"];
@@ -1807,7 +1880,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="2.6.0";
+const APP_VERSION="2.7.0";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";

@@ -55,8 +55,8 @@ console.log("js wiring ok");
 
 // 原生文件静态检查
 const manifest = fs.readFileSync(__dirname + "/app/src/main/AndroidManifest.xml", "utf8");
-assert(manifest.includes('android:versionCode="22"'));
-assert(manifest.includes('android:versionName="2.6.0"'));
+assert(manifest.includes('android:versionCode="23"'));
+assert(manifest.includes('android:versionName="2.7.0"'));
 assert(manifest.includes(".NutritionWidgetProvider"));
 assert(manifest.includes("android.appwidget.action.APPWIDGET_UPDATE"));
 assert(manifest.includes("@xml/widget_nutrition_info"));
