@@ -74,6 +74,12 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
 .fav .t{font-weight:700}
 .fav .m{font-size:13px;color:#5a7263;margin:3px 0 8px}
 .fav .ops{display:flex;gap:8px;flex-wrap:wrap}
+.menu-item{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#fff;color:#17301f;border-bottom:1px solid #eef2ee;border-radius:0;padding:16px 4px}
+.menu-item:last-child{border-bottom:none}
+.menu-item .t{font-size:16px;font-weight:600;display:block}
+.menu-item .d{font-size:13px;color:#5a7263;display:block;margin-top:3px;font-weight:400}
+.menu-item .arrow{color:#5a7263;font-size:20px;margin-left:12px}
+.settings-back{margin-bottom:14px}
 </style>
 </head>
 <body>
@@ -116,20 +122,15 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
 </section>
 
 <section id="tab-settings" class="hidden">
-  <div class="card"><h2>每日目标</h2>
-    <p class="msg">给热量、蛋白质、水设每日目标，看板会显示当日进度；超过目标会标红提醒。留空或填 0 表示不设该项目标，不显示进度。目标只保存在本机，不参与同步。</p>
-    <label>热量目标（千卡）</label><input type="number" step="any" min="0" id="goalKcal" placeholder="如 2000，留空不设">
-    <label>蛋白质目标（克）</label><input type="number" step="any" min="0" id="goalProtein" placeholder="如 90，留空不设">
-    <label>水目标（毫升）</label><input type="number" step="any" min="0" id="goalWater" placeholder="如 2000，留空不设">
-    <button style="width:100%" onclick="saveGoals()">保存每日目标</button>
-    <div class="msg" id="goalMsg"></div></div>
-  <div class="card"><h2>拍照识别设置</h2>
-    <p class="msg">识别使用你自己的 OpenAI 兼容 API。Key 只保存在本机，不会上传到任何仓库。</p>
-    <label>Base URL</label><input id="sBase" placeholder="https://api-maas.teleai.com.cn/v1">
-    <label>API Key</label><input id="sKey" type="password" placeholder="填你自己的 Key">
-    <label>视觉模型名</label><input id="sModel" placeholder="如 xing-vl2.0（以你的平台为准）">
-    <button style="width:100%" onclick="saveSettings()">保存设置</button>
-    <div class="msg" id="setMsg"></div></div>
+  <div class="card" id="settingsMenu"><h2>设置</h2>
+    <button class="menu-item" onclick="openSettingsPage('sync')"><span><span class="t">同步</span><span class="d">账号同步 · GitHub 私有仓库同步</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openSettingsPage('ai')"><span><span class="t">AI 识别</span><span class="d">拍照识别的接口、Key 与视觉模型</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openSettingsPage('goals')"><span><span class="t">每日目标</span><span class="d">热量、蛋白质、水的每日目标</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openSettingsPage('data')"><span><span class="t">数据导入导出</span><span class="d">JSON 导入与导出</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openSettingsPage('about')"><span><span class="t">关于与更新</span><span class="d">当前版本与检查更新</span></span><span class="arrow">›</span></button>
+  </div>
+  <div id="settingsPage-sync" class="settings-page hidden">
+    <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>账号同步（统一后端 · 内测）</h2>
     <p class="msg">邮箱注册登录后多设备自动同步，免费内测、需邀请码。内测服务器部署中，后端地址由开发者提供后填入；未填地址时不会发送任何数据。也可继续用下方 GitHub 私有仓库同步，两者可并存、互不冲突（同步会排队执行，不会互相覆盖）。</p>
     <label>后端地址</label><input id="acctBase" placeholder="https://你的后端域名（内测地址待公布）">
@@ -157,16 +158,43 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <button style="width:100%;margin-top:8px" onclick="saveSyncSettings()">保存同步设置</button>
     <button class="ghost" style="width:100%;margin-top:8px" onclick="syncNow(true)">立即同步</button>
     <div class="msg" id="syncMsg"></div></div>
+  </div>
+  <div id="settingsPage-ai" class="settings-page hidden">
+    <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
+  <div class="card"><h2>拍照识别设置</h2>
+    <p class="msg">识别使用你自己的 OpenAI 兼容 API。Key 只保存在本机，不会上传到任何仓库。</p>
+    <label>Base URL</label><input id="sBase" placeholder="https://api-maas.teleai.com.cn/v1">
+    <label>API Key</label><input id="sKey" type="password" placeholder="填你自己的 Key">
+    <label>视觉模型名</label><input id="sModel" placeholder="如 xing-vl2.0（以你的平台为准）">
+    <button style="width:100%" onclick="saveSettings()">保存设置</button>
+    <div class="msg" id="setMsg"></div></div>
+  </div>
+  <div id="settingsPage-goals" class="settings-page hidden">
+    <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
+  <div class="card"><h2>每日目标</h2>
+    <p class="msg">给热量、蛋白质、水设每日目标，看板会显示当日进度；超过目标会标红提醒。留空或填 0 表示不设该项目标，不显示进度。目标只保存在本机，不参与同步。</p>
+    <label>热量目标（千卡）</label><input type="number" step="any" min="0" id="goalKcal" placeholder="如 2000，留空不设">
+    <label>蛋白质目标（克）</label><input type="number" step="any" min="0" id="goalProtein" placeholder="如 90，留空不设">
+    <label>水目标（毫升）</label><input type="number" step="any" min="0" id="goalWater" placeholder="如 2000，留空不设">
+    <button style="width:100%" onclick="saveGoals()">保存每日目标</button>
+    <div class="msg" id="goalMsg"></div></div>
+  </div>
+  <div id="settingsPage-data" class="settings-page hidden">
+    <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>导入 / 导出 JSON</h2>
     <p class="msg">导出为记录数组 JSON；导入可粘贴记录数组，或单条营养 JSON（聊天入账格式，如 {"kcal":500,"protein_g":25}）。</p>
     <textarea id="ioText" rows="6" placeholder="粘贴 JSON 到这里导入，或点导出生成"></textarea>
     <div class="two"><button onclick="exportJSON()">导出（复制）</button><button class="ghost" onclick="importJSON()">导入</button></div>
     <div class="msg" id="ioMsg"></div></div>
+  </div>
+  <div id="settingsPage-about" class="settings-page hidden">
+    <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v1.7.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v1.7.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
+  </div>
 </section>
 </main>
 <div id="updateModal" class="modal hidden" onclick="if(event.target===this)closeUpdateModal(true)"><div class="box">
@@ -322,6 +350,23 @@ function showTab(t){
     const nav=document.getElementById("nav-"+x);if(nav)nav.classList.toggle("on",x===t);
   });
   if(t==="board")render();
+  if(t==="settings")closeSettingsPage();
+  window.scrollTo(0,0);
+}
+const SETTINGS_PAGES=["sync","ai","goals","data","about"];
+function openSettingsPage(page){
+  if(!SETTINGS_PAGES.includes(page))return;
+  document.getElementById("settingsMenu").classList.add("hidden");
+  SETTINGS_PAGES.forEach(x=>{
+    document.getElementById("settingsPage-"+x).classList.toggle("hidden",x!==page);
+  });
+  window.scrollTo(0,0);
+}
+function closeSettingsPage(){
+  document.getElementById("settingsMenu").classList.remove("hidden");
+  SETTINGS_PAGES.forEach(x=>{
+    document.getElementById("settingsPage-"+x).classList.add("hidden");
+  });
   window.scrollTo(0,0);
 }
 function shiftDay(n){
@@ -561,7 +606,7 @@ function renderGoals(s){
 }
 function photoRecognize(){
   const s=loadSettings();
-  if(!s.key){document.getElementById("photoMsg").textContent="还没填 API Key，先去「设置」填你自己的 Key；也可以手动记录。";showTab("settings");return}
+  if(!s.key){document.getElementById("photoMsg").textContent="还没填 API Key，先去「设置 → AI 识别」填你自己的 Key；也可以手动记录。";showTab("settings");openSettingsPage("ai");return}
   document.getElementById("photoInput").click();
 }
 async function onPhoto(input){
@@ -716,7 +761,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="1.7.0";
+const APP_VERSION="1.7.1";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
@@ -778,7 +823,7 @@ function closeUpdateModal(snooze){
   document.getElementById("updateModal").classList.add("hidden");
   if(snooze&&pendingUpdate){
     try{localStorage.setItem(LS_UPDATE_DISMISS,JSON.stringify({tag:pendingUpdate.tag,date:todayStr()}))}catch(e){}
-    updateMsg("已稍后再说：新版本 "+pendingUpdate.tag+" 今天不再自动弹窗，可在设置里手动检查更新。");
+    updateMsg("已稍后再说：新版本 "+pendingUpdate.tag+" 今天不再自动弹窗，可在「设置 → 关于与更新」里手动检查更新。");
   }
 }
 function showUpdateModal(rel,asset){
