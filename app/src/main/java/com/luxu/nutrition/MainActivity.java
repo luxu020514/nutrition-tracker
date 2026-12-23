@@ -25,6 +25,11 @@ import android.content.pm.PackageManager;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
+import org.json.JSONObject;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
@@ -169,6 +174,86 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+
+        @JavascriptInterface
+        public void httpRequest(String requestId, String method, String url,
+                                String headersJson, String body) {
+            new Thread(() -> {
+                HttpURLConnection conn = null;
+                try {
+                    String verb = method == null ? "GET" : method.trim().toUpperCase();
+                    if (!"GET".equals(verb) && !"POST".equals(verb)) {
+                        throw new Exception("不支持的请求方法：" + verb);
+                    }
+                    URL target = new URL(url);
+                    String protocol = target.getProtocol();
+                    if (!"https".equalsIgnoreCase(protocol) && !"http".equalsIgnoreCase(protocol)) {
+                        throw new Exception("只支持 http/https 地址");
+                    }
+                    conn = (HttpURLConnection) target.openConnection();
+                    conn.setRequestMethod(verb);
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(120000);
+                    conn.setUseCaches(false);
+                    conn.setRequestProperty("User-Agent", "nutrition-tracker-android");
+                    if (headersJson != null && !headersJson.trim().isEmpty()) {
+                        JSONObject headers = new JSONObject(headersJson);
+                        Iterator<String> keys = headers.keys();
+                        while (keys.hasNext()) {
+                            String name = keys.next();
+                            if ("Authorization".equalsIgnoreCase(name)
+                                    || "Accept".equalsIgnoreCase(name)
+                                    || "Content-Type".equalsIgnoreCase(name)) {
+                                conn.setRequestProperty(name, headers.optString(name, ""));
+                            }
+                        }
+                    }
+                    if ("POST".equals(verb)) {
+                        byte[] payload = (body == null ? "" : body)
+                                .getBytes(StandardCharsets.UTF_8);
+                        conn.setDoOutput(true);
+                        conn.setFixedLengthStreamingMode(payload.length);
+                        try (OutputStream out = conn.getOutputStream()) {
+                            out.write(payload);
+                        }
+                    }
+                    int status = conn.getResponseCode();
+                    InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                    String responseBody = "";
+                    if (in != null) {
+                        try (InputStream input = in;
+                             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = input.read(buf)) > 0) {
+                                if (out.size() + n > 10 * 1024 * 1024) {
+                                    throw new Exception("接口返回内容过大");
+                                }
+                                out.write(buf, 0, n);
+                            }
+                            responseBody = new String(out.toByteArray(), StandardCharsets.UTF_8);
+                        }
+                    }
+                    JSONObject result = new JSONObject();
+                    result.put("status", status);
+                    result.put("body", responseBody);
+                    jsHttpCallback(requestId, result.toString());
+                } catch (Exception e) {
+                    try {
+                        JSONObject result = new JSONObject();
+                        String message = e.getMessage();
+                        result.put("error", message == null || message.isEmpty()
+                                ? e.getClass().getSimpleName() : message);
+                        jsHttpCallback(requestId, result.toString());
+                    } catch (Exception ignored) {
+                    }
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }).start();
+        }
+
         @JavascriptInterface
         public void downloadAndInstall(String url, String fileName) {
             new Thread(() -> {
@@ -212,6 +297,14 @@ public class MainActivity extends Activity {
                 : "'" + String.valueOf(arg).replace("\\", "\\\\").replace("'", "\\'") + "'";
         runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(
                 "window." + fn + "&&window." + fn + "(" + v + ")", null); });
+    }
+
+
+    private void jsHttpCallback(String requestId, String json) {
+        String script = "window.__nativeHttpResult&&window.__nativeHttpResult("
+                + JSONObject.quote(requestId == null ? "" : requestId) + ","
+                + JSONObject.quote(json == null ? "{}" : json) + ")";
+        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(script, null); });
     }
 
     private void installApk(File apk) {

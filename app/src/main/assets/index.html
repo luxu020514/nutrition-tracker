@@ -242,7 +242,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v2.3.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v2.3.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -857,6 +857,50 @@ function aiHttpErrorMessage(status,payload){
   else hint="请检查 Base URL、API Key 和网络";
   return "连接失败（HTTP "+status+"）："+hint+(detail?"。服务商返回："+detail:"");
 }
+function nativeHttpFetch(url,options){
+  const opts=options||{};
+  const bridge=(typeof window!=="undefined"&&window.AndroidBridge)||null;
+  if(!bridge||typeof bridge.httpRequest!=="function"){
+    return fetch(url,opts);
+  }
+  if(!window.__nativeHttpCallbacks){
+    window.__nativeHttpCallbacks={};
+    window.__nativeHttpSeq=0;
+    window.__nativeHttpResult=function(requestId,json){
+      const pending=window.__nativeHttpCallbacks[requestId];
+      if(!pending)return;
+      delete window.__nativeHttpCallbacks[requestId];
+      clearTimeout(pending.timer);
+      let result;
+      try{result=JSON.parse(json||"{}")}catch(e){pending.reject(new Error("原生请求返回格式不对"));return}
+      if(result.error){pending.reject(new Error(result.error));return}
+      const status=Number(result.status)||0;
+      const body=typeof result.body==="string"?result.body:"";
+      pending.resolve({
+        ok:status>=200&&status<300,
+        status:status,
+        json:async()=>JSON.parse(body),
+        text:async()=>body
+      });
+    };
+  }
+  return new Promise((resolve,reject)=>{
+    const requestId="http-"+Date.now()+"-"+(++window.__nativeHttpSeq);
+    const timer=setTimeout(()=>{
+      delete window.__nativeHttpCallbacks[requestId];
+      reject(new Error("请求超时，请检查网络后重试"));
+    },125000);
+    window.__nativeHttpCallbacks[requestId]={resolve:resolve,reject:reject,timer:timer};
+    try{
+      bridge.httpRequest(requestId,String(opts.method||"GET"),String(url),
+        JSON.stringify(opts.headers||{}),opts.body==null?"":String(opts.body));
+    }catch(e){
+      clearTimeout(timer);
+      delete window.__nativeHttpCallbacks[requestId];
+      reject(e);
+    }
+  });
+}
 async function fetchAiModels(base,key,fetchFn){
   const cleanBase=normalizeAiBaseUrl(base);
   const cleanKey=String(key||"").trim();
@@ -867,7 +911,7 @@ async function fetchAiModels(base,key,fetchFn){
   if(url.protocol!=="https:"&&url.protocol!=="http:")throw new Error("Base URL 只支持 http/https 地址。");
   let resp;
   try{
-    resp=await (fetchFn||fetch)(url.toString(),{method:"GET",headers:{"Authorization":"Bearer "+cleanKey,"Accept":"application/json"}});
+    resp=await (fetchFn||nativeHttpFetch)(url.toString(),{method:"GET",headers:{"Authorization":"Bearer "+cleanKey,"Accept":"application/json"}});
   }catch(e){
     throw new Error("连接失败：网络不通或地址无法访问，请检查网络和 Base URL。"+(e&&e.message?"（"+e.message+"）":""));
   }
@@ -1106,11 +1150,13 @@ async function onPhoto(input){
     s.base=normalizeAiBaseUrl(s.base);
     const keys=NUTRIENTS.map(([k])=>k).join(", ");
     const prompt="识别照片里的餐食/水/咖啡/酒，估算营养。只输出一个 JSON 对象，不要解释，格式：{\"type\":\"meal|water|coffee|alcohol\",\"name\":\"名称\",\"nutrients\":{...}}。nutrients 键只能从这些里选，能估的都给："+keys+"。数值是估算约数。";
-    const resp=await fetch(s.base+"/chat/completions",{method:"POST",
-      headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.key},
+    const resp=await nativeHttpFetch(s.base+"/chat/completions",{method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.key,"Accept":"application/json"},
       body:JSON.stringify({model:s.model,messages:[{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url:dataUrl}}]}]})});
-    if(!resp.ok)throw new Error("API 返回 "+resp.status);
-    const j=await resp.json();
+    let j=null;
+    try{j=await resp.json()}catch(e){j=null}
+    if(!resp.ok)throw new Error(aiHttpErrorMessage(resp.status,j));
+    if(!j)throw new Error("API 返回格式不对");
     const text=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"";
     const m=text.match(/\{[\s\S]*\}/);if(!m)throw new Error("没解析出 JSON");
     const parsed=JSON.parse(m[0]);
@@ -1477,7 +1523,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="2.3.0";
+const APP_VERSION="2.3.1";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";

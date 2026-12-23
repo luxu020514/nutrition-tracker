@@ -2,6 +2,7 @@
 const fs=require("fs"), assert=require("assert");
 const html=fs.readFileSync(__dirname+"/app/src/main/assets/index.html","utf8");
 const manifest=fs.readFileSync(__dirname+"/app/src/main/AndroidManifest.xml","utf8");
+const mainActivity=fs.readFileSync(__dirname+"/app/src/main/java/com/luxu/nutrition/MainActivity.java","utf8");
 const script=html.match(/<script>([\s\S]*)<\/script>/)[1];
 new Function(script.replace(/seedIfNeeded\(\);[\s\S]*$/,""));
 console.log("syntax ok");
@@ -17,10 +18,11 @@ const store={};
 const documentMock={getElementById:id=>els[id],createElement:()=>({value:"",textContent:""})};
 const localStorageMock={getItem:k=>store[k]||null,setItem:(k,v)=>store[k]=String(v)};
 let fetchImpl=null;
-const code=["normalizeAiBaseUrl","extractModelIds","aiHttpErrorMessage","fetchAiModels","populateModelSelect","onAiModelChange","testAiConnection","readSettings","saveSettings"].map(extract).join("\n")
+const code=["normalizeAiBaseUrl","extractModelIds","aiHttpErrorMessage","nativeHttpFetch","fetchAiModels","populateModelSelect","onAiModelChange","testAiConnection","readSettings","saveSettings"].map(extract).join("\n")
  +';const LS_SET="nutrition_settings_v1";return {normalizeAiBaseUrl,extractModelIds,fetchAiModels,populateModelSelect,testAiConnection,saveSettings};';
 // LS_SET is referenced by readSettings/saveSettings; declare before functions via wrapper instead
-const api=new Function("document","localStorage","fetch", 'const LS_SET="nutrition_settings_v1";\n'+["normalizeAiBaseUrl","extractModelIds","aiHttpErrorMessage","fetchAiModels","populateModelSelect","onAiModelChange","testAiConnection","readSettings","saveSettings"].map(extract).join("\n")+';return {normalizeAiBaseUrl,extractModelIds,fetchAiModels,populateModelSelect,testAiConnection,saveSettings};')(documentMock,localStorageMock,(...a)=>fetchImpl(...a));
+const windowMock={};
+const api=new Function("document","localStorage","fetch","window", 'const LS_SET="nutrition_settings_v1";\n'+["normalizeAiBaseUrl","extractModelIds","aiHttpErrorMessage","nativeHttpFetch","fetchAiModels","populateModelSelect","onAiModelChange","testAiConnection","readSettings","saveSettings"].map(extract).join("\n")+';return {normalizeAiBaseUrl,extractModelIds,nativeHttpFetch,fetchAiModels,populateModelSelect,testAiConnection,saveSettings};')(documentMock,localStorageMock,(...a)=>fetchImpl(...a),windowMock);
 
 (async()=>{
  assert.strictEqual(api.normalizeAiBaseUrl(" https://x.test/v1/// "),"https://x.test/v1");
@@ -68,11 +70,49 @@ const api=new Function("document","localStorage","fetch", 'const LS_SET="nutriti
  els.sBase.value="not a url"; els.sKey.value="k"; await api.testAiConnection(); assert(els.setMsg.textContent.includes("Base URL 格式不对"));
  assert.strictEqual(els.aiTestBtn.disabled,false);
 
+
+ // Android native bridge bypasses WebView CORS for both /models and photo recognition.
+ let nativeSeen=[];
+ windowMock.AndroidBridge={httpRequest(requestId,method,url,headersJson,body){
+   nativeSeen.push({requestId,method,url,headers:JSON.parse(headersJson),body});
+   const payload=url.endsWith("/models")
+     ? {status:200,body:JSON.stringify({data:[{id:"native-a"},{id:"native-b"}]})}
+     : {status:200,body:JSON.stringify({choices:[{message:{content:"{}"}}]})};
+   setImmediate(()=>windowMock.__nativeHttpResult(requestId,JSON.stringify(payload)));
+ }};
+ fetchImpl=async()=>{throw new Error("Failed to fetch")};
+ els.sBase.value="https://tokenhub.tencentmaas.com/v1"; els.sKey.value="native-key";
+ await api.testAiConnection();
+ assert.strictEqual(nativeSeen[0].method,"GET");
+ assert.strictEqual(nativeSeen[0].url,"https://tokenhub.tencentmaas.com/v1/models");
+ assert.strictEqual(nativeSeen[0].headers.Authorization,"Bearer native-key");
+ assert.deepStrictEqual(els.sModel.children.map(x=>x.value),["native-a","native-b"]);
+ assert.strictEqual(els.sModel.value,"native-a");
+ const photoResp=await api.nativeHttpFetch("https://tokenhub.tencentmaas.com/v1/chat/completions",{
+   method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer native-key"},
+   body:JSON.stringify({model:"native-a",messages:[]})});
+ assert.strictEqual(photoResp.ok,true); assert.strictEqual(photoResp.status,200);
+ assert.strictEqual(nativeSeen[1].method,"POST");
+ assert.strictEqual(JSON.parse(nativeSeen[1].body).model,"native-a");
+ assert.strictEqual((await photoResp.json()).choices[0].message.content,"{}");
+ windowMock.AndroidBridge={httpRequest(requestId){
+   setImmediate(()=>windowMock.__nativeHttpResult(requestId,JSON.stringify({error:"Unable to resolve host"})));
+ }};
+ await assert.rejects(()=>api.nativeHttpFetch("https://bad.example/v1/models"),/Unable to resolve host/);
+ delete windowMock.AndroidBridge;
+
  // wiring/version
  assert(html.includes('<select id="sModel" onchange="onAiModelChange()">'));
  assert(html.includes('id="aiTestBtn" onclick="testAiConnection()"'));
  assert(html.includes("测试连接并获取模型"));
- assert(html.includes('const APP_VERSION="2.3.0"')); assert(html.includes("v2.3.0"));
- assert(manifest.includes('android:versionCode="18"')); assert(manifest.includes('android:versionName="2.3.0"'));
+ assert(html.includes('resp=await (fetchFn||nativeHttpFetch)(url.toString()'));
+ assert(html.includes('const resp=await nativeHttpFetch(s.base+"/chat/completions"'));
+ assert(!html.includes('const resp=await fetch(s.base+"/chat/completions"'));
+ assert(mainActivity.includes("public void httpRequest(String requestId, String method, String url,"));
+ assert(mainActivity.includes("HttpURLConnection conn = null"));
+ assert(mainActivity.includes('conn.setRequestProperty(name, headers.optString(name, ""))'));
+ assert(mainActivity.includes("window.__nativeHttpResult"));
+ assert(html.includes('const APP_VERSION="2.3.1"')); assert(html.includes("v2.3.1"));
+ assert(manifest.includes('android:versionCode="19"')); assert(manifest.includes('android:versionName="2.3.1"'));
  console.log("ai models ok"); console.log("ALL PASS");
 })().catch(e=>{console.error(e);process.exit(1)});
