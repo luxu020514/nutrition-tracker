@@ -42,7 +42,7 @@ for(const s of ["营养记录 · 周报","日均热量","每日热量","体重",
 assert(rects>=3);console.log("canvas ok");
 // wiring + version + native share
 for(const s of ["周报图（近 7 天）","generateWeeklyReport()","shareWeeklyReport()","renderWeeklySummary(records,date)","AndroidBridge.shareImage","weeklyImg"])assert(html.includes(s),"missing "+s);
-assert(html.includes('const APP_VERSION="2.7.0"'));assert(manifest.includes('android:versionCode="23"'));assert(manifest.includes('android:versionName="2.7.0"'));
+assert(html.includes('const APP_VERSION="2.8.0"'));assert(manifest.includes('android:versionCode="24"'));assert(manifest.includes('android:versionName="2.8.0"'));
 assert(main.includes("public void shareImage"));assert(main.includes("Intent.ACTION_SEND"));assert(main.includes('"image/png"'));
 assert(provider.includes('"share"'));assert(provider.includes('"image/png"'));assert(provider.includes('endsWith(".png")'));
 console.log("wiring ok");console.log("ALL PASS");

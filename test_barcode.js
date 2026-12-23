@@ -106,8 +106,8 @@ console.log("mapping ok");
   for(const s of ["扫条形码","barcodeScan()","barcodeInput","onBarcodePhoto(this)","barcodeCode",
     "barcodeQty","barcodeLookup()","Open Food Facts","查不到会转手动填写","照片只在本机解码"])
     assert(html.includes(s),"missing "+s);
-  assert(html.includes('const APP_VERSION="2.7.0"'));
-  assert(manifest.includes('android:versionCode="23"'));
-  assert(manifest.includes('android:versionName="2.7.0"'));
+  assert(html.includes('const APP_VERSION="2.8.0"'));
+  assert(manifest.includes('android:versionCode="24"'));
+  assert(manifest.includes('android:versionName="2.8.0"'));
   console.log("wiring ok");console.log("ALL PASS");
 })().catch(e=>{console.error(e);process.exit(1)});

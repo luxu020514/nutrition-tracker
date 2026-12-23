@@ -95,8 +95,8 @@ console.log("scale ok");
   for(const s of ["拍营养成分表","labelRecognize()","onLabelPhoto(this)","labelQty","labelMsg",
     "成分表实际食用量","只发送到你配置的 AI 接口","条码查不到时"])
     assert(html.includes(s),"missing "+s);
-  assert(html.includes('const APP_VERSION="2.7.0"'));assert(html.includes("v2.7.0"));
-  assert(manifest.includes('android:versionCode="23"'));
-  assert(manifest.includes('android:versionName="2.7.0"'));
+  assert(html.includes('const APP_VERSION="2.8.0"'));assert(html.includes("v2.8.0"));
+  assert(manifest.includes('android:versionCode="24"'));
+  assert(manifest.includes('android:versionName="2.8.0"'));
   console.log("wiring ok");console.log("ALL PASS");
 })().catch(e=>{console.error(e);process.exit(1)});
