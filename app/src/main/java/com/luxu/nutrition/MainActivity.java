@@ -176,6 +176,42 @@ public class MainActivity extends Activity {
 
 
         @JavascriptInterface
+        public void shareTextFile(String text, String fileName, String mimeType) {
+            new Thread(() -> {
+                try {
+                    File dir = new File(getCacheDir(), "share");
+                    if (!dir.exists()) dir.mkdirs();
+                    String safe = fileName == null ? "nutrition.csv"
+                            : fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+                    if (!safe.toLowerCase().endsWith(".csv")) safe += ".csv";
+                    File out = new File(dir, safe);
+                    try (FileOutputStream fos = new FileOutputStream(out)) {
+                        fos.write((text == null ? "" : text).getBytes(StandardCharsets.UTF_8));
+                    }
+                    String mime = "text/csv".equals(mimeType) ? "text/csv" : "text/plain";
+                    final String subject = safe;
+                    runOnUiThread(() -> {
+                        try {
+                            Uri uri = ApkProvider.uriFor(out);
+                            Intent i = new Intent(Intent.ACTION_SEND);
+                            i.setType(mime);
+                            i.putExtra(Intent.EXTRA_STREAM, uri);
+                            i.putExtra(Intent.EXTRA_SUBJECT, subject);
+                            i.putExtra(Intent.EXTRA_TEXT, "营养记录 CSV 导出");
+                            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(i, "分享 CSV"));
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this, "分享失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                        }
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                            "生成 CSV 失败：" + e.getMessage(), Toast.LENGTH_LONG).show());
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
         public void httpRequest(String requestId, String method, String url,
                                 String headersJson, String body) {
             new Thread(() -> {

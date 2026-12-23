@@ -126,6 +126,10 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
     <div class="two"><button onclick="generateWeeklyReport()">生成周报图</button><button class="ghost" onclick="shareWeeklyReport()">分享周报图</button></div>
     <div class="msg" id="weeklyMsg">按看板所选日期往前 7 天汇总热量、蛋白质、水和体重，生成图片可分享。</div>
     <img id="weeklyImg" class="weekly-img hidden" alt="营养记录周报图"></div>
+  <div class="card"><h2>月报与 CSV 导出</h2><div id="monthlySummary"></div>
+    <div class="two"><button onclick="exportMonthlyCsv()">导出本月 CSV</button><button class="ghost" onclick="exportAllCsv()">导出全部 CSV</button></div>
+    <p class="msg">月报按看板所选日期所在月份汇总。CSV 含日期、时间、类型、名称、体重/体脂与全部 40 项营养，可用 Excel / WPS 打开；收藏与套餐模板不导出。本机生成，经系统分享保存或发送，不上传。</p>
+    <div class="msg" id="csvMsg"></div></div>
   <div class="card"><h2>体重趋势（近 30 天）</h2><div id="weightSummary"></div><div id="weightChart"></div>
     <div class="two"><div><label>日期</label><input type="date" id="wDate"></div>
     <div><label>体重（千克）</label><input type="number" step="0.1" min="0" id="wKg" placeholder="如 82.5"></div></div>
@@ -155,7 +159,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
     <button class="menu-item" onclick="openSettingsPage('ai')"><span><span class="t">AI 识别</span><span class="d">拍照识别的接口、Key 与视觉模型</span></span><span class="arrow">›</span></button>
     <button class="menu-item" onclick="openSettingsPage('goals')"><span><span class="t">每日目标</span><span class="d">热量、蛋白质、水的每日目标</span></span><span class="arrow">›</span></button>
     <button class="menu-item" onclick="openSettingsPage('reminders')"><span><span class="t">提醒</span><span class="d">喝水间隔 · 记餐时间本地通知</span></span><span class="arrow">›</span></button>
-    <button class="menu-item" onclick="openSettingsPage('data')"><span><span class="t">数据导入导出</span><span class="d">JSON 导入与导出</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openSettingsPage('data')"><span><span class="t">数据导入导出</span><span class="d">JSON 导入导出 · CSV 导出</span></span><span class="arrow">›</span></button>
     <button class="menu-item" onclick="openSettingsPage('about')"><span><span class="t">关于与更新</span><span class="d">当前版本与检查更新</span></span><span class="arrow">›</span></button>
   </div>
   <div id="settingsPage-sync" class="settings-page hidden">
@@ -244,11 +248,15 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
     <textarea id="ioText" rows="6" placeholder="粘贴 JSON 到这里导入，或点导出生成"></textarea>
     <div class="two"><button onclick="exportJSON()">导出（复制）</button><button class="ghost" onclick="importJSON()">导入</button></div>
     <div class="msg" id="ioMsg"></div></div>
+  <div class="card"><h2>导出 CSV / 月报</h2>
+    <p class="msg">把记录导出为 CSV 表格（全部 40 项营养 + 体重/体脂，收藏与套餐模板不导出），或在看板「月报与 CSV 导出」查看所选月份月报并导出本月。CSV 本机生成，经系统分享保存或发送。</p>
+    <button style="width:100%" onclick="exportAllCsv()">导出全部 CSV</button>
+    <div class="msg" id="csvMsg2"></div></div>
   </div>
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v2.4.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v2.5.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -498,6 +506,102 @@ function weeklyReportText(r){
   const w=r.latestWeight===null?"体重暂无记录":("最近体重 "+fmt(r.latestWeight)+" 千克"+(r.weightChange===null?"":("，7 天变化 "+(r.weightChange>0?"+":"")+fmt(r.weightChange)+" 千克")));
   return r.startDate+" 至 "+r.endDate+" · 记录 "+r.recordedDays+"/7 天 · 日均 "+fmt(r.avgKcal)+" 千卡 / 蛋白 "+fmt(r.avgProtein)+" 克 / 水 "+fmt(r.avgWater)+" 毫升 · "+w;
 }
+function monthOfDate(dateStr){
+  const m=String(dateStr||"").match(/^(\d{4})-(\d{2})/);
+  return m?(m[1]+"-"+m[2]):todayStr().slice(0,7);
+}
+function daysInMonth(month){
+  const y=Number(String(month).slice(0,4)),mo=Number(String(month).slice(5,7));
+  return new Date(y,mo,0).getDate();
+}
+function calcMonthlyReport(records,dateOrMonth){
+  const month=monthOfDate(dateOrMonth);
+  const dim=daysInMonth(month);
+  let kcal=0,protein=0,water=0,count=0;
+  const daySet=new Set();const typeCounts={meal:0,water:0,coffee:0,alcohol:0};
+  (records||[]).forEach(r=>{
+    if(!r||!r.date||String(r.date).slice(0,7)!==month)return;
+    if(r.type==="favorite"||r.type==="weight"||r.type==="combo")return;
+    const n=r.nutrients||{};count++;daySet.add(r.date);
+    if(typeCounts[r.type]!==undefined)typeCounts[r.type]++;
+    kcal+=Number(n.kcal)||0;protein+=Number(n.protein_g)||0;water+=Number(n.water_ml)||0;
+  });
+  const recordedDays=daySet.size;
+  const weights=weightEntries(records).filter(e=>String(e.date).slice(0,7)===month);
+  const firstW=weights.length?weights[0]:null,lastW=weights.length?weights[weights.length-1]:null;
+  const r2=v=>Math.round(v*100)/100;
+  const div=recordedDays||1;
+  return {month:month,daysInMonth:dim,recordedDays:recordedDays,recordCount:count,typeCounts:typeCounts,
+    totalKcal:r2(kcal),totalProtein:r2(protein),totalWater:r2(water),
+    avgKcal:r2(kcal/div),avgProtein:r2(protein/div),avgWater:r2(water/div),
+    latestWeight:lastW?lastW.weightKg:null,latestWeightDate:lastW?lastW.date:null,
+    weightChange:(firstW&&lastW&&weights.length>1)?r2(lastW.weightKg-firstW.weightKg):null};
+}
+function monthlyReportText(r){
+  const w=r.latestWeight===null?"本月暂无体重记录":("最近体重 "+fmt(r.latestWeight)+" 千克（"+r.latestWeightDate+"）"+(r.weightChange===null?"":("，本月变化 "+(r.weightChange>0?"+":"")+fmt(r.weightChange)+" 千克")));
+  return r.month+" · 记录 "+r.recordedDays+"/"+r.daysInMonth+" 天 · 共 "+r.recordCount+" 条 · 日均（按记录天数）"+fmt(r.avgKcal)+" 千卡 / 蛋白 "+fmt(r.avgProtein)+" 克 / 水 "+fmt(r.avgWater)+" 毫升 · 月总计 "+fmt(r.totalKcal)+" 千卡 · "+w;
+}
+function csvEscape(v){
+  let t=(v===undefined||v===null)?"":String(v);
+  if(/^[=+\-@\t\r]/.test(t))t="'"+t;
+  if(/[",\n\r]/.test(t))t='"'+t.replace(/"/g,'""')+'"';
+  return t;
+}
+function buildCsv(records,month){
+  const header=["日期","时间","类型","名称","体重(千克)","体脂率(%)"].concat(NUTRIENTS.map(n=>n[1]+"("+n[2]+")"));
+  const rows=(records||[])
+    .filter(r=>r&&r.type!=="favorite"&&r.type!=="combo"&&r.date&&(!month||String(r.date).slice(0,7)===month))
+    .slice()
+    .sort((a,b)=>((a.date||"")+" "+(a.time||"")).localeCompare((b.date||"")+" "+(b.time||""))||((a.updatedAt||0)-(b.updatedAt||0)));
+  const lines=[header.map(csvEscape).join(",")];
+  rows.forEach(r=>{
+    const n=r.nutrients||{};
+    const cells=[r.date||"",r.time||"",TYPE_NAME[r.type]||r.type||"",r.name||"",
+      r.type==="weight"&&isFinite(Number(r.weightKg))?Number(r.weightKg):"",
+      r.type==="weight"&&r.bodyFatPct!==undefined&&r.bodyFatPct!==null&&r.bodyFatPct!==""&&isFinite(Number(r.bodyFatPct))?Number(r.bodyFatPct):""];
+    NUTRIENTS.forEach(([k])=>{
+      const v=n[k];
+      cells.push(v===undefined||v===null||v===""||!isFinite(Number(v))?"":Number(v));
+    });
+    lines.push(cells.map(csvEscape).join(","));
+  });
+  return {csv:"\ufeff"+lines.join("\r\n")+"\r\n",count:rows.length};
+}
+function renderMonthlySummary(records,date){
+  const el=document.getElementById("monthlySummary");if(!el)return;
+  el.innerHTML='<p class="msg">'+escapeHtml(monthlyReportText(calcMonthlyReport(records,date)))+'</p>';
+}
+function shareCsvFile(csv,fileName,msg){
+  if(window.AndroidBridge&&window.AndroidBridge.shareTextFile){
+    window.AndroidBridge.shareTextFile(csv,fileName,"text/csv");
+    if(msg)msg.textContent="正在打开系统分享，可保存到文件或发给自己。";
+    return;
+  }
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fileName;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  if(msg)msg.textContent="CSV 已下载。";
+}
+function exportMonthlyCsv(){
+  const date=(document.getElementById("datePick")||{}).value||todayStr();
+  const month=monthOfDate(date);
+  const out=buildCsv(load(),month);
+  const msg=document.getElementById("csvMsg");
+  if(!out.count){if(msg)msg.textContent=month+" 还没有可导出的记录。";return}
+  shareCsvFile(out.csv,"nutrition-"+month+".csv",msg);
+  if(msg)msg.textContent="已生成 "+month+" CSV，共 "+out.count+" 条。"+msg.textContent;
+}
+function exportAllCsv(){
+  const out=buildCsv(load(),null);
+  const msg=document.getElementById("csvMsg")||document.getElementById("csvMsg2");
+  if(!out.count){if(msg)msg.textContent="还没有可导出的记录。";return}
+  shareCsvFile(out.csv,"nutrition-all-"+todayStr()+".csv",msg);
+  const m2=document.getElementById("csvMsg2");
+  const text="已生成全部 CSV，共 "+out.count+" 条。";
+  if(msg)msg.textContent=text+(msg.textContent||"");
+  if(m2&&m2!==msg)m2.textContent=text;
+}
+
 function drawWeeklyReport(canvas,r){
   canvas.width=1080;canvas.height=1350;
   const c=canvas.getContext("2d");
@@ -651,6 +755,7 @@ function render(){
   renderCombos(records,date);
   renderCopyYesterday(records,date);
   renderWeeklySummary(records,date);
+  renderMonthlySummary(records,date);
   renderWeight(records,date);
   document.getElementById("allNutrients").innerHTML=NUTRIENTS.map(([k,l,u])=>
     `<div class="row"><span>${l}</span><span class="v">${fmt(s[k])} ${u}</span></div>`).join("");
@@ -1624,7 +1729,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="2.4.0";
+const APP_VERSION="2.5.0";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";

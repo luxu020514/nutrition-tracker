@@ -13,7 +13,7 @@ import java.io.FileNotFoundException;
 
 /**
  * 零依赖 FileProvider 等价实现：仅暴露 cache/updates 下下载好的 APK
- * 与 cache/share 下生成的周报 PNG，供系统安装器/分享目标临时读取。
+ * 与 cache/share 下生成的周报 PNG、导出 CSV，供系统安装器/分享目标临时读取。
  */
 public class ApkProvider extends ContentProvider {
     public static final String AUTHORITY = "com.luxu.nutrition.fileprovider";
@@ -28,7 +28,8 @@ public class ApkProvider extends ContentProvider {
         String lower = name == null ? "" : name.toLowerCase();
         boolean apk = lower.endsWith(".apk");
         boolean png = lower.endsWith(".png");
-        if (name == null || name.contains("/") || name.contains("..") || (!apk && !png)) {
+        boolean csv = lower.endsWith(".csv");
+        if (name == null || name.contains("/") || name.contains("..") || (!apk && !png && !csv)) {
             throw new FileNotFoundException("bad uri");
         }
         File dir = new File(getContext().getCacheDir(), apk ? "updates" : "share");
@@ -67,6 +68,7 @@ public class ApkProvider extends ContentProvider {
     @Override public String getType(Uri uri) {
         String name = uri.getLastPathSegment();
         if (name != null && name.toLowerCase().endsWith(".png")) return "image/png";
+        if (name != null && name.toLowerCase().endsWith(".csv")) return "text/csv";
         return "application/vnd.android.package-archive";
     }
     @Override public Uri insert(Uri uri, ContentValues values) { return null; }
