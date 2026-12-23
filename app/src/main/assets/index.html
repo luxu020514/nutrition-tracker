@@ -48,6 +48,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
 .datebar input{margin:0}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:20px}
 .modal .box{background:#fff;border-radius:16px;padding:20px;max-width:480px;width:100%;max-height:80vh;overflow:auto}
+.modal.hidden{display:none!important}
 .modal .notes{font-size:14px;color:#3d5546;white-space:pre-wrap;margin:10px 0;line-height:1.5}
 </style>
 </head>
@@ -123,18 +124,18 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <div class="two"><button onclick="exportJSON()">导出（复制）</button><button class="ghost" onclick="importJSON()">导入</button></div>
     <div class="msg" id="ioMsg"></div></div>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v1.4.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v1.4.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
 </section>
 </main>
-<div id="updateModal" class="modal hidden"><div class="box">
+<div id="updateModal" class="modal hidden" onclick="if(event.target===this)closeUpdateModal(true)"><div class="box">
   <h2 id="updateTitle">发现新版本</h2>
   <div class="notes" id="updateNotes"></div>
   <div class="msg" id="updateProgress"></div>
   <button id="updateDownloadBtn" style="width:100%" onclick="startUpdateDownload()">下载并安装</button>
-  <button class="ghost" style="width:100%;margin-top:8px" onclick="closeUpdateModal()">稍后再说</button>
+  <button class="ghost" style="width:100%;margin-top:8px" onclick="closeUpdateModal(true)">稍后再说</button>
 </div></div>
 <nav>
   <button id="nav-board" class="on" onclick="showTab('board')">看板</button>
@@ -463,9 +464,10 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="1.4.0";
+const APP_VERSION="1.4.1";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
+const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
 let pendingUpdate=null;
 function currentVersion(){
   try{if(window.AndroidBridge&&AndroidBridge.getVersionName){const v=AndroidBridge.getVersionName();if(v)return v}}catch(e){}
@@ -493,7 +495,17 @@ function summarizeNotes(body){
   return s||"（本次更新说明见 GitHub Release 页面）";
 }
 function updateMsg(t){const el=document.getElementById("updateMsg");if(el)el.textContent=t}
-function closeUpdateModal(){document.getElementById("updateModal").classList.add("hidden")}
+function shouldShowUpdate(manual,tag,dismissedTag,dismissedDate,today){
+  if(manual)return true;
+  return !(dismissedTag===tag&&dismissedDate===today);
+}
+function closeUpdateModal(snooze){
+  document.getElementById("updateModal").classList.add("hidden");
+  if(snooze&&pendingUpdate){
+    try{localStorage.setItem(LS_UPDATE_DISMISS,JSON.stringify({tag:pendingUpdate.tag,date:todayStr()}))}catch(e){}
+    updateMsg("已稍后再说：新版本 "+pendingUpdate.tag+" 今天不再自动弹窗，可在设置里手动检查更新。");
+  }
+}
 function showUpdateModal(rel,asset){
   pendingUpdate={tag:rel.tag_name,url:asset.browser_download_url,name:asset.name};
   document.getElementById("updateTitle").textContent="发现新版本 "+rel.tag_name;
@@ -512,6 +524,8 @@ async function checkUpdate(manual){
     if(compareVersion(latest,currentVersion())>0){
       const asset=pickApkAsset(rel.assets);
       if(!asset){if(manual)updateMsg("发现新版本 "+latest+"，但 Release 里没有 APK 附件，请到 GitHub 下载。");return}
+      let dismissed={};try{dismissed=JSON.parse(localStorage.getItem(LS_UPDATE_DISMISS)||"{}")}catch(e){}
+      if(!shouldShowUpdate(manual,latest,dismissed.tag,dismissed.date,todayStr()))return;
       showUpdateModal(rel,asset);
       updateMsg("发现新版本 "+latest+"。");
     }else if(manual){
@@ -523,15 +537,24 @@ async function checkUpdate(manual){
   }
 }
 function startUpdateDownload(){
-  if(!pendingUpdate)return;
+  const progress=document.getElementById("updateProgress");
+  if(!pendingUpdate||!pendingUpdate.url){
+    progress.textContent="还没拿到新版下载地址，正在重新检查更新…";
+    checkUpdate(true);return;
+  }
   const btn=document.getElementById("updateDownloadBtn");btn.disabled=true;
-  document.getElementById("updateProgress").textContent="下载中… 0%";
+  progress.textContent="下载中… 0%";
+  try{
   if(window.AndroidBridge&&AndroidBridge.downloadAndInstall){
     AndroidBridge.downloadAndInstall(pendingUpdate.url,pendingUpdate.name);
   }else{
     window.open(pendingUpdate.url,"_blank");
     document.getElementById("updateProgress").textContent="已打开下载链接，下载后打开 APK 安装即可。";
     btn.disabled=false;
+  }
+  }catch(e){
+    btn.disabled=false;
+    progress.textContent="下载启动失败："+e.message+"。可稍后再说，或到 GitHub Releases 手动下载。";
   }
 }
 window.__updateProgress=function(pct){

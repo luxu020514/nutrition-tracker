@@ -3,7 +3,7 @@
 一个简体中文的安卓营养记录 App：记录餐食、水、咖啡、酒，看每日营养看板。数据保存在本机，离线可用。
 
 - 应用名：营养记录
-- 版本：v1.4.0（versionCode 5）
+- 版本：v1.4.1（versionCode 6）
 - 包名：`com.luxu.nutrition`
 - 最低安卓版本：7.0（API 24）
 
@@ -19,7 +19,7 @@
 
 ## 安装
 
-到 [Releases](../../releases) 下载 `nutrition-tracker-v1.4.0.apk`，在安卓手机上打开安装。系统若提示未知来源，允许本次安装即可。自签名包，未上架应用商店。
+到 [Releases](../../releases) 下载 `nutrition-tracker-v1.4.1.apk`，在安卓手机上打开安装。系统若提示未知来源，允许本次安装即可。自签名包，未上架应用商店。
 
 ## 给其他用户：开启自己的同步
 
@@ -51,7 +51,7 @@
 ```bash
 export JAVA_HOME=/path/to/jdk17
 export ANDROID_HOME=/path/to/android-sdk
-./build.sh seed-public.json nutrition-tracker-v1.4.0.apk
+./build.sh seed-public.json nutrition-tracker-v1.4.1.apk
 ```
 
 `build.sh` 第一个参数是初始数据 JSON（公开版为空数组），第二个参数是输出 APK 路径。签名 keystore 默认生成在 `~/workspace/android-toolchain/nutrition.keystore`，可用环境变量 `KEYSTORE` 指定；keystore 不入库。

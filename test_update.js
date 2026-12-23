@@ -23,6 +23,7 @@ eval(extract("summarizeNotes"));
 // 版本比对
 assert.strictEqual(compareVersion("v1.4.0", "1.4.0"), 0);
 assert.strictEqual(compareVersion("v1.4.1", "1.4.0"), 1);
+assert.strictEqual(compareVersion("v1.4.1", "1.4.1"), 0);
 assert.strictEqual(compareVersion("v1.5.0", "1.4.9"), 1);
 assert.strictEqual(compareVersion("v2.0.0", "1.9.9"), 1);
 assert.strictEqual(compareVersion("v1.3.0", "1.4.0"), -1);
@@ -46,17 +47,74 @@ assert(notes.includes("检查更新") && !notes.includes("#") && !notes.includes
 console.log("mock new release ok:", notes.split("\n")[0]);
 
 // mock Release：已最新 / 无 APK
-const relSame = { tag_name: "v1.4.0", body: "", assets: relNew.assets };
-assert.strictEqual(compareVersion(relSame.tag_name, "1.4.0"), 0);
+const relSame = { tag_name: "v1.4.1", body: "", assets: relNew.assets };
+assert.strictEqual(compareVersion(relSame.tag_name, "1.4.1"), 0);
 assert.strictEqual(pickApkAsset([{ name: "x.zip", browser_download_url: "u" }]), null);
 assert.strictEqual(pickApkAsset(null), null);
 assert(summarizeNotes("").includes("GitHub"));
 assert(summarizeNotes("x".repeat(1000)).length <= 601);
 console.log("mock same/no-apk ok");
 
+
+// v1.4.1 回归：弹窗隐藏样式必须压过 .modal 的 display:flex
+assert(/\.modal\.hidden\{display:none!important\}/.test(html), "modal.hidden override missing");
+assert(html.indexOf(".modal.hidden") > html.indexOf(".modal{"), "modal.hidden must come after .modal");
+console.log("modal hidden css ok");
+
+// 稍后再说：同一版本当天静默不弹，手动可弹，新版本/新一天可弹
+eval(extract("shouldShowUpdate"));
+assert.strictEqual(shouldShowUpdate(false,"v1.5.0","v1.5.0","2026-12-23","2026-12-23"), false);
+assert.strictEqual(shouldShowUpdate(true,"v1.5.0","v1.5.0","2026-12-23","2026-12-23"), true);
+assert.strictEqual(shouldShowUpdate(false,"v1.5.1","v1.5.0","2026-12-23","2026-12-23"), true);
+assert.strictEqual(shouldShowUpdate(false,"v1.5.0","v1.5.0","2026-12-23","2026-12-24"), true);
+assert.strictEqual(shouldShowUpdate(false,"v1.5.0",undefined,undefined,"2026-12-23"), true);
+console.log("snooze ok");
+
+// 按钮点击 mock：模拟 DOM + AndroidBridge，点下载应调用桥并显示进度；无 pending 时给反馈并重查
+(function(){
+  const els={};
+  function mkEl(id){return els[id]||(els[id]={id,textContent:"",disabled:false,classList:{add(){this._h=true},remove(){this._h=false}}})}
+  let bridgeCalls=[], rechecks=0;
+  const sandbox={
+    document:{getElementById:mkEl},
+    window:{},
+    localStorage:{getItem:()=>null,setItem:()=>{}},
+    checkUpdate:()=>{rechecks++},
+    todayStr:()=>"2026-12-23",
+    updateMsg:()=>{},
+  };
+  sandbox.window.AndroidBridge={downloadAndInstall:(u,n)=>bridgeCalls.push([u,n])};
+  sandbox.AndroidBridge=sandbox.window.AndroidBridge;
+  let code=extract("startUpdateDownload")+"\n;startUpdateDownload;";
+  let fn=new Function("document","window","AndroidBridge","checkUpdate","pendingUpdate",code+";return startUpdateDownload;");
+  // 有 pending：正常下载
+  let start=fn(sandbox.document,sandbox.window,sandbox.AndroidBridge,sandbox.checkUpdate,
+    {tag:"v1.5.0",url:"https://example.com/app.apk",name:"app.apk"});
+  start();
+  assert.deepStrictEqual(bridgeCalls,[["https://example.com/app.apk","app.apk"]]);
+  assert.strictEqual(mkEl("updateDownloadBtn").disabled,true);
+  assert(mkEl("updateProgress").textContent.includes("下载中"));
+  // 无 pending：不再没反应，给提示并重新检查
+  bridgeCalls=[];mkEl("updateDownloadBtn").disabled=false;
+  let start2=fn(sandbox.document,sandbox.window,sandbox.AndroidBridge,sandbox.checkUpdate,null);
+  start2();
+  assert.strictEqual(bridgeCalls.length,0);
+  assert.strictEqual(rechecks,1);
+  assert(mkEl("updateProgress").textContent.includes("重新检查"));
+  // 桥抛错：恢复按钮并提示
+  const badBridge={downloadAndInstall:()=>{throw new Error("bridge boom")}};
+  sandbox.window.AndroidBridge=badBridge;
+  let start3=fn(sandbox.document,sandbox.window,badBridge,sandbox.checkUpdate,
+    {tag:"v1.5.0",url:"https://example.com/app.apk",name:"app.apk"});
+  start3();
+  assert.strictEqual(mkEl("updateDownloadBtn").disabled,false);
+  assert(mkEl("updateProgress").textContent.includes("下载启动失败"));
+  console.log("download button mock ok");
+})();
+
 // 关键接线存在
 for (const s of ["releases/latest", "downloadAndInstall", "silentCheckUpdate",
-                 "nutrition_update_check_v1", "checkUpdate(true)"]) {
+                 "nutrition_update_check_v1", "nutrition_update_dismiss_v1", "checkUpdate(true)", "closeUpdateModal(true)"]) {
   assert(html.includes(s), "missing wiring " + s);
 }
 console.log("wiring ok");
