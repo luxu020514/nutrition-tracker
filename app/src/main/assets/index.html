@@ -126,6 +126,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <button class="menu-item" onclick="openSettingsPage('sync')"><span><span class="t">同步</span><span class="d">账号同步 · GitHub 私有仓库同步</span></span><span class="arrow">›</span></button>
     <button class="menu-item" onclick="openSettingsPage('ai')"><span><span class="t">AI 识别</span><span class="d">拍照识别的接口、Key 与视觉模型</span></span><span class="arrow">›</span></button>
     <button class="menu-item" onclick="openSettingsPage('goals')"><span><span class="t">每日目标</span><span class="d">热量、蛋白质、水的每日目标</span></span><span class="arrow">›</span></button>
+    <button class="menu-item" onclick="openSettingsPage('reminders')"><span><span class="t">提醒</span><span class="d">喝水间隔 · 记餐时间本地通知</span></span><span class="arrow">›</span></button>
     <button class="menu-item" onclick="openSettingsPage('data')"><span><span class="t">数据导入导出</span><span class="d">JSON 导入与导出</span></span><span class="arrow">›</span></button>
     <button class="menu-item" onclick="openSettingsPage('about')"><span><span class="t">关于与更新</span><span class="d">当前版本与检查更新</span></span><span class="arrow">›</span></button>
   </div>
@@ -179,6 +180,33 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <button style="width:100%" onclick="saveGoals()">保存每日目标</button>
     <div class="msg" id="goalMsg"></div></div>
   </div>
+  <div id="settingsPage-reminders" class="settings-page hidden">
+    <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
+  <div class="card"><h2>喝水 / 记餐提醒</h2>
+    <p class="msg">提醒在本机定时发出，不联网、不上传。点通知打开 App 记录。提醒设置只保存在本机，不参与同步。</p>
+    <label><input type="checkbox" id="remWaterOn" style="width:auto"> 开启喝水提醒</label>
+    <label>喝水间隔</label><select id="remWaterInterval">
+      <option value="30">每 30 分钟</option><option value="60">每 1 小时</option>
+      <option value="90">每 1.5 小时</option><option value="120">每 2 小时</option></select>
+    <div class="two"><div><label>提醒开始</label><input type="time" id="remWaterStart" value="08:00"></div>
+    <div><label>提醒结束</label><input type="time" id="remWaterEnd" value="22:00"></div></div>
+    <p class="msg">只在开始到结束时段内提醒，夜间不打扰；时段外顺延到次日开始时间。</p>
+    <label><input type="checkbox" id="remMealOn" style="width:auto"> 开启记餐提醒</label>
+    <div class="two"><div><label>早餐提醒</label><input type="time" id="remBreakfast" value="08:00"></div>
+    <div><label>午餐提醒</label><input type="time" id="remLunch" value="12:00"></div></div>
+    <label>晚餐提醒</label><input type="time" id="remDinner" value="18:30">
+    <button style="width:100%;margin-top:8px" onclick="saveReminders()">保存提醒设置</button>
+    <div class="msg" id="remMsg"></div>
+    <div class="msg" id="remNext"></div></div>
+  <div class="card"><h2>通知权限</h2>
+    <p class="msg" id="remPermStatus">正在检查通知权限…</p>
+    <p class="msg">安卓 13 及以上首次开启提醒需允许「通知」权限，否则提醒发不出来。若点允许后仍收不到，请在系统设置里确认本 App 通知已打开，并允许后台运行 / 自启动（不同手机在电池或应用管理里设置），否则系统省电可能延后或拦截提醒。精确闹钟未授权时提醒可能延后几分钟，不影响使用。</p>
+    <button style="width:100%" onclick="requestReminderPermission()">允许通知权限</button>
+    <div class="two" style="margin-top:8px"><button class="ghost" onclick="openReminderSettings()">打开系统通知设置</button>
+    <button class="ghost" onclick="testReminder()">发送测试提醒</button></div>
+    <button class="ghost" style="width:100%;margin-top:8px" onclick="openExactAlarmSettings()">打开精确闹钟设置（可选）</button>
+  </div>
+  </div>
   <div id="settingsPage-data" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>导入 / 导出 JSON</h2>
@@ -190,7 +218,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v1.7.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v1.9.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -373,13 +401,14 @@ function showTab(t){
   if(t==="settings")closeSettingsPage();
   window.scrollTo(0,0);
 }
-const SETTINGS_PAGES=["sync","ai","goals","data","about"];
+const SETTINGS_PAGES=["sync","ai","goals","reminders","data","about"];
 function openSettingsPage(page){
   if(!SETTINGS_PAGES.includes(page))return;
   document.getElementById("settingsMenu").classList.add("hidden");
   SETTINGS_PAGES.forEach(x=>{
     document.getElementById("settingsPage-"+x).classList.toggle("hidden",x!==page);
   });
+  if(page==="reminders"&&typeof refreshReminderStatus==="function")refreshReminderStatus();
   window.scrollTo(0,0);
 }
 function closeSettingsPage(){
@@ -625,6 +654,144 @@ function renderGoals(s){
   }).filter(Boolean);
   el.innerHTML=rows.length?'<h2 style="margin-top:14px">每日目标进度</h2>'+rows.join(""):"";
 }
+
+function parseTimeMinutes(v,fallback){
+  const m=/^(\d{1,2}):(\d{2})$/.exec(String(v||"").trim());
+  if(!m)return fallback;
+  const h=Number(m[1]),min=Number(m[2]);
+  return (h>=0&&h<=23&&min>=0&&min<=59)?h*60+min:fallback;
+}
+function fmtTimeMinutes(mins){
+  return String(Math.floor(mins/60)).padStart(2,"0")+":"+String(mins%60).padStart(2,"0");
+}
+function normalizeReminderConfig(raw){
+  const r=(raw&&typeof raw==="object")?raw:{};
+  let interval=Number(r.waterIntervalMin);
+  if(![30,60,90,120].includes(interval))interval=60;
+  let start=parseTimeMinutes(r.waterStart,8*60);
+  let end=parseTimeMinutes(r.waterEnd,22*60);
+  if(end<=start)end=Math.min(start+60,23*60+59);
+  const meal=(v,d)=>fmtTimeMinutes(parseTimeMinutes(v,d));
+  return {waterOn:!!r.waterOn,waterIntervalMin:interval,
+    waterStart:fmtTimeMinutes(start),waterEnd:fmtTimeMinutes(end),
+    mealOn:!!r.mealOn,breakfast:meal(r.breakfast,8*60),
+    lunch:meal(r.lunch,12*60),dinner:meal(r.dinner,18*60+30)};
+}
+function nextWaterReminder(nowMs,cfg){
+  const c=normalizeReminderConfig(cfg);
+  if(!c.waterOn)return null;
+  const start=parseTimeMinutes(c.waterStart,480),end=parseTimeMinutes(c.waterEnd,1320);
+  const next=new Date(nowMs+c.waterIntervalMin*60000);
+  const mins=next.getHours()*60+next.getMinutes();
+  if(mins<start){next.setHours(Math.floor(start/60),start%60,0,0)}
+  else if(mins>=end){next.setDate(next.getDate()+1);next.setHours(Math.floor(start/60),start%60,0,0)}
+  return next.getTime();
+}
+function nextMealReminder(nowMs,cfg){
+  const c=normalizeReminderConfig(cfg);
+  if(!c.mealOn)return null;
+  const items=[["早餐",c.breakfast],["午餐",c.lunch],["晚餐",c.dinner]];
+  let best=null;
+  items.forEach(([label,t])=>{
+    const mins=parseTimeMinutes(t,-1);if(mins<0)return;
+    const d=new Date(nowMs);d.setHours(Math.floor(mins/60),mins%60,0,0);
+    let at=d.getTime();if(at<=nowMs)at+=24*3600*1000;
+    if(!best||at<best.at)best={at:at,label:label};
+  });
+  return best;
+}
+function reminderNextText(cfg,nowMs){
+  const c=normalizeReminderConfig(cfg);const parts=[];
+  const fmtAt=at=>{const d=new Date(at);const today=new Date(nowMs);
+    const day=d.getDate()===today.getDate()?"今天":"明天";
+    return day+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+  const w=nextWaterReminder(nowMs,c);
+  if(w)parts.push("下一次喝水提醒约 "+fmtAt(w)+"（每 "+c.waterIntervalMin+" 分钟，"+c.waterStart+"–"+c.waterEnd+"）");
+  const m=nextMealReminder(nowMs,c);
+  if(m)parts.push("下一次记餐提醒约 "+fmtAt(m.at)+"（"+m.label+"）");
+  return parts.length?parts.join("；")+"。":"提醒未开启，勾选后点保存即可。";
+}
+function fillReminderSettings(){
+  const c=normalizeReminderConfig(readSettings().reminders);
+  document.getElementById("remWaterOn").checked=c.waterOn;
+  document.getElementById("remWaterInterval").value=String(c.waterIntervalMin);
+  document.getElementById("remWaterStart").value=c.waterStart;
+  document.getElementById("remWaterEnd").value=c.waterEnd;
+  document.getElementById("remMealOn").checked=c.mealOn;
+  document.getElementById("remBreakfast").value=c.breakfast;
+  document.getElementById("remLunch").value=c.lunch;
+  document.getElementById("remDinner").value=c.dinner;
+  document.getElementById("remNext").textContent=reminderNextText(c,Date.now());
+  return c;
+}
+function pushReminders(cfg){
+  try{
+    if(window.AndroidBridge&&AndroidBridge.saveReminders){
+      AndroidBridge.saveReminders(JSON.stringify(normalizeReminderConfig(cfg)));
+    }
+  }catch(e){}
+}
+function saveReminders(){
+  const cfg=normalizeReminderConfig({
+    waterOn:document.getElementById("remWaterOn").checked,
+    waterIntervalMin:Number(document.getElementById("remWaterInterval").value),
+    waterStart:document.getElementById("remWaterStart").value,
+    waterEnd:document.getElementById("remWaterEnd").value,
+    mealOn:document.getElementById("remMealOn").checked,
+    breakfast:document.getElementById("remBreakfast").value,
+    lunch:document.getElementById("remLunch").value,
+    dinner:document.getElementById("remDinner").value});
+  const s=readSettings();s.reminders=cfg;
+  localStorage.setItem(LS_SET,JSON.stringify(s));
+  pushReminders(cfg);fillReminderSettings();
+  document.getElementById("remMsg").textContent="提醒设置已保存到本机。";
+  refreshReminderStatus();
+  if((cfg.waterOn||cfg.mealOn))requestReminderPermission();
+}
+function reminderStatus(){
+  try{
+    if(window.AndroidBridge&&AndroidBridge.getReminderStatus){
+      return JSON.parse(AndroidBridge.getReminderStatus());
+    }
+  }catch(e){}
+  return null;
+}
+function refreshReminderStatus(){
+  const el=document.getElementById("remPermStatus");if(!el)return;
+  const st=reminderStatus();
+  if(!st){el.textContent="当前环境无法检查通知权限（请在安卓 App 内打开）。";return}
+  el.textContent="通知权限："+(st.notifGranted?"已允许 ✓":"未允许 ✗，请点下方「允许通知权限」")
+    +"；精确闹钟："+(st.exactAllowed?"已允许，提醒准时":"未授权，提醒可能延后几分钟（可选授权）")+"。";
+}
+function requestReminderPermission(){
+  const st=reminderStatus();
+  if(st&&st.notifGranted){refreshReminderStatus();return}
+  try{
+    if(window.AndroidBridge&&AndroidBridge.requestNotificationPermission){
+      AndroidBridge.requestNotificationPermission();return;
+    }
+  }catch(e){}
+  refreshReminderStatus();
+}
+window.__reminderPermResult=function(granted){
+  refreshReminderStatus();
+  const el=document.getElementById("remMsg");
+  if(el)el.textContent=granted?"通知权限已允许，提醒可以发出了。":
+    "通知权限未允许，提醒发不出来。可点「打开系统通知设置」手动打开。";
+};
+function openReminderSettings(){
+  try{if(window.AndroidBridge&&AndroidBridge.openNotificationSettings)AndroidBridge.openNotificationSettings()}catch(e){}
+}
+function openExactAlarmSettings(){
+  try{if(window.AndroidBridge&&AndroidBridge.openExactAlarmSettings)AndroidBridge.openExactAlarmSettings()}catch(e){}
+}
+function testReminder(){
+  const st=reminderStatus();
+  if(st&&!st.notifGranted){requestReminderPermission();
+    document.getElementById("remMsg").textContent="先允许通知权限，再发测试提醒。";return}
+  try{if(window.AndroidBridge&&AndroidBridge.testReminder)AndroidBridge.testReminder()}catch(e){}
+  document.getElementById("remMsg").textContent="测试提醒已发送，看通知栏。";
+}
 function photoRecognize(){
   const s=loadSettings();
   if(!s.key){document.getElementById("photoMsg").textContent="还没填 API Key，先去「设置 → AI 识别」填你自己的 Key；也可以手动记录。";showTab("settings");openSettingsPage("ai");return}
@@ -782,7 +949,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="1.7.1";
+const APP_VERSION="1.9.0";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
@@ -921,7 +1088,7 @@ function silentCheckUpdate(){
 seedIfNeeded();
 document.getElementById("datePick").value=todayStr();
 document.getElementById("todayLabel").textContent=todayStr()+" · 数据保存在本机";
-loadSettings();fillSyncSettings();fillAcct();render();scheduleSync();
+loadSettings();fillSyncSettings();fillAcct();fillReminderSettings();pushReminders(readSettings().reminders);render();scheduleSync();
 document.getElementById("curVersion").textContent="v"+currentVersion();
 silentCheckUpdate();
 </script>

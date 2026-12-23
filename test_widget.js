@@ -14,7 +14,7 @@ function extract(name) {
 }
 eval(extract("calcWidgetSummary"));
 
-const D = "2026-12-23";
+const D = "2026-13-23";
 const records = [
   { id: 1, type: "meal", date: D, nutrients: { kcal: 515, protein_g: 28, water_ml: 350 } },
   { id: 2, type: "water", date: D, nutrients: { water_ml: 500 } },
@@ -55,8 +55,8 @@ console.log("js wiring ok");
 
 // 原生文件静态检查
 const manifest = fs.readFileSync(__dirname + "/app/src/main/AndroidManifest.xml", "utf8");
-assert(manifest.includes('android:versionCode="12"'));
-assert(manifest.includes('android:versionName="1.8.0"'));
+assert(manifest.includes('android:versionCode="13"'));
+assert(manifest.includes('android:versionName="1.9.0"'));
 assert(manifest.includes(".NutritionWidgetProvider"));
 assert(manifest.includes("android.appwidget.action.APPWIDGET_UPDATE"));
 assert(manifest.includes("@xml/widget_nutrition_info"));

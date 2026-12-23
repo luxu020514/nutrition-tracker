@@ -17,6 +17,9 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 import android.os.Build;
 import android.provider.Settings;
+import android.app.AlarmManager;
+import android.app.NotificationManager;
+import android.content.pm.PackageManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -48,6 +51,81 @@ public class MainActivity extends Activity {
                 NutritionWidgetProvider.refreshAll(MainActivity.this);
             } catch (Exception ignored) {
             }
+        }
+
+
+        @JavascriptInterface
+        public void saveReminders(String json) {
+            try { ReminderScheduler.saveConfig(MainActivity.this, json); } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public String getReminderStatus() {
+            boolean notif = true;
+            if (Build.VERSION.SDK_INT >= 33) {
+                notif = checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        == PackageManager.PERMISSION_GRANTED;
+            } else {
+                NotificationManager nm = (NotificationManager)
+                        getSystemService(Context.NOTIFICATION_SERVICE);
+                notif = nm == null || nm.areNotificationsEnabled();
+            }
+            boolean exact = true;
+            if (Build.VERSION.SDK_INT >= 31) {
+                AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                exact = am != null && am.canScheduleExactAlarms();
+            }
+            return "{\"sdk\":" + Build.VERSION.SDK_INT
+                    + ",\"notifGranted\":" + notif
+                    + ",\"exactAllowed\":" + exact + "}";
+        }
+
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            if (Build.VERSION.SDK_INT >= 33) {
+                runOnUiThread(() -> requestPermissions(
+                        new String[]{"android.permission.POST_NOTIFICATIONS"}, 1002));
+            }
+        }
+
+        @JavascriptInterface
+        public void openNotificationSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    startActivity(i);
+                } catch (Exception e) { openAppSettings(); }
+            });
+        }
+
+        @JavascriptInterface
+        public void openExactAlarmSettings() {
+            runOnUiThread(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                    }
+                } catch (Exception e) { openAppSettings(); }
+            });
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Exception ignored) { }
+            });
+        }
+
+        @JavascriptInterface
+        public void testReminder() {
+            ReminderScheduler.showNotification(MainActivity.this, "water", "喝水");
         }
 
         @JavascriptInterface
@@ -166,6 +244,16 @@ public class MainActivity extends Activity {
         });
         setContentView(webView);
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 1002) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            jsCallback("__reminderPermResult", granted ? 1 : 0);
+        }
     }
 
     @Override
