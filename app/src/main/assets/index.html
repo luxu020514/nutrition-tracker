@@ -166,8 +166,10 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <p class="msg">识别使用你自己的 OpenAI 兼容 API。Key 只保存在本机，不会上传到任何仓库。</p>
     <label>Base URL</label><input id="sBase" placeholder="https://api-maas.teleai.com.cn/v1">
     <label>API Key</label><input id="sKey" type="password" placeholder="填你自己的 Key">
-    <label>视觉模型名</label><input id="sModel" placeholder="如 xing-vl2.0（以你的平台为准）">
-    <button style="width:100%" onclick="saveSettings()">保存设置</button>
+    <label>视觉模型</label><select id="sModel" onchange="onAiModelChange()"></select>
+    <button class="ghost" style="width:100%" id="aiTestBtn" onclick="testAiConnection()">测试连接并获取模型</button>
+    <p class="msg">先填 Base URL 和 API Key，点测试连接；成功后模型会出现在下拉框并默认选第一个，你可改选，最终以你选中的模型保存。</p>
+    <button style="width:100%;margin-top:8px" onclick="saveSettings()">保存设置</button>
     <div class="msg" id="setMsg"></div></div>
   </div>
   <div id="settingsPage-goals" class="settings-page hidden">
@@ -218,7 +220,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v1.9.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v1.9.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -613,11 +615,94 @@ function importJSON(){
 function readSettings(){
   try{return JSON.parse(localStorage.getItem(LS_SET)||"{}")}catch(e){return{}}
 }
+
+function normalizeAiBaseUrl(v){
+  let base=String(v||"").trim().replace(/\/+$/,"");
+  base=base.replace(/\/(chat\/completions|models)$/i,"").replace(/\/+$/,"");
+  return base;
+}
+function extractModelIds(payload){
+  const list=Array.isArray(payload)?payload:((payload&&Array.isArray(payload.data))?payload.data:((payload&&Array.isArray(payload.models))?payload.models:[]));
+  const out=[];const seen=new Set();
+  list.forEach(item=>{
+    const id=typeof item==="string"?item:(item&&(item.id||item.name||item.model));
+    const clean=String(id||"").trim();
+    if(clean&&!seen.has(clean)){seen.add(clean);out.push(clean)}
+  });
+  return out;
+}
+function aiHttpErrorMessage(status,payload){
+  let detail="";
+  if(payload&&typeof payload==="object"){
+    detail=(payload.error&&(payload.error.message||payload.error.code))||payload.message||payload.detail||"";
+  }else if(typeof payload==="string")detail=payload.trim().slice(0,160);
+  let hint="";
+  if(status===401||status===403)hint="API Key 无效或没有权限，请检查 Key";
+  else if(status===404)hint="接口地址不对或该平台不支持 /models，请检查 Base URL（通常以 /v1 结尾）";
+  else if(status===429)hint="请求太频繁或额度受限，请稍后再试";
+  else if(status>=500)hint="服务商暂时异常，请稍后再试";
+  else hint="请检查 Base URL、API Key 和网络";
+  return "连接失败（HTTP "+status+"）："+hint+(detail?"。服务商返回："+detail:"");
+}
+async function fetchAiModels(base,key,fetchFn){
+  const cleanBase=normalizeAiBaseUrl(base);
+  const cleanKey=String(key||"").trim();
+  if(!cleanBase)throw new Error("请先填 Base URL。");
+  if(!cleanKey)throw new Error("请先填 API Key。");
+  let url;
+  try{url=new URL(cleanBase+"/models")}catch(e){throw new Error("Base URL 格式不对，请填完整地址，如 https://api.example.com/v1。")}
+  if(url.protocol!=="https:"&&url.protocol!=="http:")throw new Error("Base URL 只支持 http/https 地址。");
+  let resp;
+  try{
+    resp=await (fetchFn||fetch)(url.toString(),{method:"GET",headers:{"Authorization":"Bearer "+cleanKey,"Accept":"application/json"}});
+  }catch(e){
+    throw new Error("连接失败：网络不通或地址无法访问，请检查网络和 Base URL。"+(e&&e.message?"（"+e.message+"）":""));
+  }
+  let payload=null;
+  try{payload=await resp.json()}catch(e){
+    try{payload=await resp.text()}catch(e2){payload=""}
+  }
+  if(!resp.ok)throw new Error(aiHttpErrorMessage(resp.status,payload));
+  const models=extractModelIds(payload);
+  if(!models.length)throw new Error("连接成功但没拿到可用模型：/models 返回为空，请确认该 Key 已开通模型权限。");
+  return models;
+}
+function populateModelSelect(models,selectEl){
+  const sel=selectEl||document.getElementById("sModel");
+  sel.innerHTML="";
+  (models||[]).forEach(id=>{
+    const opt=document.createElement("option");opt.value=id;opt.textContent=id;sel.appendChild(opt);
+  });
+  if(models&&models.length){sel.value=models[0];sel.selectedIndex=0}
+  return sel.value||"";
+}
+function onAiModelChange(){
+  const model=document.getElementById("sModel").value;
+  document.getElementById("setMsg").textContent=model?("已选择模型 "+model+"，点「保存设置」后生效。"):"";
+}
+async function testAiConnection(){
+  const btn=document.getElementById("aiTestBtn");
+  const msg=document.getElementById("setMsg");
+  const base=normalizeAiBaseUrl(document.getElementById("sBase").value);
+  const key=document.getElementById("sKey").value.trim();
+  document.getElementById("sBase").value=base;
+  if(btn){btn.disabled=true;btn.textContent="测试中…"}
+  msg.textContent="正在测试连接并获取模型…";
+  try{
+    const models=await fetchAiModels(base,key);
+    const selected=populateModelSelect(models);
+    msg.textContent="连接成功 ✓ 已获取 "+models.length+" 个模型，已默认选择第一个："+selected+"。可在下拉框改选，选好后点「保存设置」。";
+  }catch(e){
+    msg.textContent=(e&&e.message)||"连接失败，请检查 Base URL、API Key 和网络。";
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent="测试连接并获取模型"}
+  }
+}
 function loadSettings(){
   const s=readSettings();
   document.getElementById("sBase").value=s.base||"https://api-maas.teleai.com.cn/v1";
   document.getElementById("sKey").value=s.key||"";
-  document.getElementById("sModel").value=s.model||"xing-vl2.0";
+  populateModelSelect([s.model||"xing-vl2.0"]);
   const goals=s.goals||{};
   GOAL_DEFS.forEach(([k,,,id])=>{const el=document.getElementById(id);
     if(el)el.value=(Number(goals[k])>0?goals[k]:"")});
@@ -625,11 +710,13 @@ function loadSettings(){
 }
 function saveSettings(){
   const s=readSettings();
-  s.base=document.getElementById("sBase").value.trim().replace(/\/$/,"");
+  s.base=normalizeAiBaseUrl(document.getElementById("sBase").value);
   s.key=document.getElementById("sKey").value.trim();
   s.model=document.getElementById("sModel").value.trim();
+  document.getElementById("sBase").value=s.base;
+  if(!s.model){document.getElementById("setMsg").textContent="还没选模型：请先点「测试连接并获取模型」，在下拉框选一个再保存。";return}
   localStorage.setItem(LS_SET,JSON.stringify(s));
-  document.getElementById("setMsg").textContent="已保存到本机。";
+  document.getElementById("setMsg").textContent="已保存到本机，最终使用模型："+s.model+"。";
 }
 function saveGoals(){
   const s=readSettings();const goals={};
@@ -793,7 +880,7 @@ function testReminder(){
   document.getElementById("remMsg").textContent="测试提醒已发送，看通知栏。";
 }
 function photoRecognize(){
-  const s=loadSettings();
+  const s=Object.assign({base:"https://api-maas.teleai.com.cn/v1",model:"xing-vl2.0"},readSettings());
   if(!s.key){document.getElementById("photoMsg").textContent="还没填 API Key，先去「设置 → AI 识别」填你自己的 Key；也可以手动记录。";showTab("settings");openSettingsPage("ai");return}
   document.getElementById("photoInput").click();
 }
@@ -802,7 +889,8 @@ async function onPhoto(input){
   const msg=document.getElementById("photoMsg");msg.textContent="识别中…";
   try{
     const dataUrl=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
-    const s=loadSettings();
+    const s=Object.assign({base:"https://api-maas.teleai.com.cn/v1",model:"xing-vl2.0"},readSettings());
+    s.base=normalizeAiBaseUrl(s.base);
     const keys=NUTRIENTS.map(([k])=>k).join(", ");
     const prompt="识别照片里的餐食/水/咖啡/酒，估算营养。只输出一个 JSON 对象，不要解释，格式：{\"type\":\"meal|water|coffee|alcohol\",\"name\":\"名称\",\"nutrients\":{...}}。nutrients 键只能从这些里选，能估的都给："+keys+"。数值是估算约数。";
     const resp=await fetch(s.base+"/chat/completions",{method:"POST",
@@ -949,7 +1037,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="1.9.0";
+const APP_VERSION="1.9.1";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
