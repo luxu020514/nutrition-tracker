@@ -108,6 +108,6 @@ for (const s of ["体重趋势（近 30 天）", "saveWeight()", "saveWeightTarg
                  "weightTargetKg", "Object.assign({},r,"]) {
   assert(html.includes(s), "missing wiring " + s);
 }
-assert(html.includes('const APP_VERSION="1.9.1"'), "APP_VERSION not 1.9.1");
+assert(html.includes('const APP_VERSION="2.0.0"'), "APP_VERSION not 2.0.0");
 console.log("wiring ok");
 console.log("ALL PASS");

@@ -70,14 +70,14 @@ for (const call of ["AndroidBridge.saveReminders", "AndroidBridge.getReminderSta
   assert(script.includes(call), "bridge " + call);
 }
 assert(script.includes('const SETTINGS_PAGES=["sync","ai","goals","reminders","data","about"];'));
-assert(html.includes('const APP_VERSION="1.9.1"'), "APP_VERSION 1.9.1");
-assert(html.includes("v1.9.1"), "version label 1.9.1");
+assert(html.includes('const APP_VERSION="2.0.0"'), "APP_VERSION 2.0.0");
+assert(html.includes("v2.0.0"), "version label 2.0.0");
 console.log("page wiring ok");
 
 // 原生接线：权限、Receiver、调度与通知
 const manifest = fs.readFileSync(__dirname + "/app/src/main/AndroidManifest.xml", "utf8");
-assert(manifest.includes('android:versionCode="14"'));
-assert(manifest.includes('android:versionName="1.9.1"'));
+assert(manifest.includes('android:versionCode="15"'));
+assert(manifest.includes('android:versionName="2.0.0"'));
 for (const perm of ["POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "SCHEDULE_EXACT_ALARM"]) {
   assert(manifest.includes("android.permission." + perm), "perm " + perm);
 }
