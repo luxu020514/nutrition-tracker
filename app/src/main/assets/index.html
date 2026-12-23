@@ -49,6 +49,16 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:20px}
 .modal .box{background:#fff;border-radius:16px;padding:20px;max-width:480px;width:100%;max-height:80vh;overflow:auto}
 .modal.hidden{display:none!important}
+.goal{margin-top:12px}
+.goal-head{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.goal-head .v{font-weight:600}
+.goal-bar{height:10px;background:#eef7f0;border-radius:6px;overflow:hidden;margin-top:6px}
+.goal-fill{height:100%;background:#2fa35c;border-radius:6px}
+.goal.met .goal-fill{background:#1b7a43}
+.goal.over .goal-fill{background:#d9534f}
+.goal-note{font-size:13px;color:#5a7263;margin-top:4px}
+.goal.over .goal-note{color:#c0392b;font-weight:700}
+.goal.met .goal-note{color:#1b7a43;font-weight:600}
 .modal .notes{font-size:14px;color:#3d5546;white-space:pre-wrap;margin:10px 0;line-height:1.5}
 </style>
 </head>
@@ -58,7 +68,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
 <section id="tab-board">
   <div class="datebar"><button class="ghost small" onclick="shiftDay(-1)">‹ 前一天</button><input type="date" id="datePick" onchange="render()"><button class="ghost small" onclick="shiftDay(1)">后一天 ›</button></div>
   <div class="card"><div style="font-size:13px;color:#5a7263">当日热量（千卡）</div><div class="big" id="sumKcal">0</div>
-    <div class="grid" id="sumGrid"></div></div>
+    <div class="grid" id="sumGrid"></div><div id="goalProgress"></div></div>
   <div class="card"><h2>快速记录</h2><div class="quick">
     <button onclick="openForm('meal')">＋餐食</button><button onclick="openForm('water')">＋水</button>
     <button onclick="openForm('coffee')">＋咖啡</button><button onclick="openForm('alcohol')">＋酒</button></div>
@@ -84,6 +94,13 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
 </section>
 
 <section id="tab-settings" class="hidden">
+  <div class="card"><h2>每日目标</h2>
+    <p class="msg">给热量、蛋白质、水设每日目标，看板会显示当日进度；超过目标会标红提醒。留空或填 0 表示不设该项目标，不显示进度。目标只保存在本机，不参与同步。</p>
+    <label>热量目标（千卡）</label><input type="number" step="any" min="0" id="goalKcal" placeholder="如 2000，留空不设">
+    <label>蛋白质目标（克）</label><input type="number" step="any" min="0" id="goalProtein" placeholder="如 90，留空不设">
+    <label>水目标（毫升）</label><input type="number" step="any" min="0" id="goalWater" placeholder="如 2000，留空不设">
+    <button style="width:100%" onclick="saveGoals()">保存每日目标</button>
+    <div class="msg" id="goalMsg"></div></div>
   <div class="card"><h2>拍照识别设置</h2>
     <p class="msg">识别使用你自己的 OpenAI 兼容 API。Key 只保存在本机，不会上传到任何仓库。</p>
     <label>Base URL</label><input id="sBase" placeholder="https://api-maas.teleai.com.cn/v1">
@@ -124,7 +141,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <div class="two"><button onclick="exportJSON()">导出（复制）</button><button class="ghost" onclick="importJSON()">导入</button></div>
     <div class="msg" id="ioMsg"></div></div>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v1.4.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v1.5.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -157,6 +174,23 @@ const NUTRIENTS=[
 ["selenium_mcg","硒","微克"],["copper_mg","铜","毫克"],["manganese_mg","锰","毫克"],["chromium_mcg","铬","微克"],
 ["molybdenum_mcg","钼","微克"],["chloride_mg","氯化物","毫克"],["alcohol_drinks","酒精饮料","杯"]];
 const MAIN=["kcal","protein_g","carbs_g","fat_g","water_ml","caffeine_mg","alcohol_drinks"];
+const GOAL_DEFS=[["kcal","热量","千卡","goalKcal"],["protein_g","蛋白质","克","goalProtein"],["water_ml","水","毫升","goalWater"]];
+function calcGoalProgress(current,goal){
+  const g=Number(goal);
+  if(!isFinite(g)||g<=0)return null;
+  let cur=Number(current);if(!isFinite(cur)||cur<0)cur=0;
+  const pct=Math.floor(cur/g*100);
+  const over=Math.max(0,cur-g),remain=Math.max(0,g-cur);
+  return {current:cur,goal:g,pct:pct,pctDisplay:Math.min(100,pct),barPct:Math.min(100,pct),
+    over:over,remain:remain,status:over>0?"over":(cur>=g?"met":"under")};
+}
+function goalStatusText(p,unit){
+  if(!p)return "";
+  const r=v=>{const n=Math.round(v*100)/100;return Number.isInteger(n)?String(n):String(n)};
+  if(p.status==="over")return "已超目标 "+r(p.over)+" "+unit;
+  if(p.status==="met")return "✓ 已达目标";
+  return "还差 "+r(p.remain)+" "+unit;
+}
 const TYPE_NAME={meal:"餐食",water:"水",coffee:"咖啡",alcohol:"酒"};
 const LS_KEY="nutrition_records_v1", LS_SET="nutrition_settings_v1";
 let editId=null;
@@ -193,6 +227,7 @@ function render(){
   document.getElementById("sumKcal").textContent=fmt(s.kcal);
   const grid=[["protein_g","蛋白质(克)"],["carbs_g","碳水(克)"],["fat_g","脂肪(克)"],["water_ml","水分(毫升)"],["caffeine_mg","咖啡因(毫克)"],["alcohol_drinks","酒精(杯)"]];
   document.getElementById("sumGrid").innerHTML=grid.map(([k,l])=>`<div class="stat"><b>${fmt(s[k])}</b><span>${l}</span></div>`).join("");
+  renderGoals(s);
   const day=records.filter(r=>r.date===date).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
   document.getElementById("recList").innerHTML=day.length?day.map(r=>{
     const n=r.nutrients||{};
@@ -294,18 +329,49 @@ function importJSON(){
     document.getElementById("ioMsg").textContent="导入成功，新增 "+added+" 条。";
   }catch(e){document.getElementById("ioMsg").textContent="导入失败：JSON 格式不对。"}
 }
+function readSettings(){
+  try{return JSON.parse(localStorage.getItem(LS_SET)||"{}")}catch(e){return{}}
+}
 function loadSettings(){
-  let s={};try{s=JSON.parse(localStorage.getItem(LS_SET)||"{}")}catch(e){}
+  const s=readSettings();
   document.getElementById("sBase").value=s.base||"https://api-maas.teleai.com.cn/v1";
   document.getElementById("sKey").value=s.key||"";
   document.getElementById("sModel").value=s.model||"xing-vl2.0";
+  const goals=s.goals||{};
+  GOAL_DEFS.forEach(([k,,,id])=>{const el=document.getElementById(id);
+    if(el)el.value=(Number(goals[k])>0?goals[k]:"")});
   return s;
 }
 function saveSettings(){
-  const s={base:document.getElementById("sBase").value.trim().replace(/\/$/,""),
-    key:document.getElementById("sKey").value.trim(),model:document.getElementById("sModel").value.trim()};
+  const s=readSettings();
+  s.base=document.getElementById("sBase").value.trim().replace(/\/$/,"");
+  s.key=document.getElementById("sKey").value.trim();
+  s.model=document.getElementById("sModel").value.trim();
   localStorage.setItem(LS_SET,JSON.stringify(s));
   document.getElementById("setMsg").textContent="已保存到本机。";
+}
+function saveGoals(){
+  const s=readSettings();const goals={};
+  GOAL_DEFS.forEach(([k,,,id])=>{
+    const v=Number(document.getElementById(id).value);
+    goals[k]=(isFinite(v)&&v>0)?v:0;
+  });
+  s.goals=goals;
+  localStorage.setItem(LS_SET,JSON.stringify(s));
+  document.getElementById("goalMsg").textContent="每日目标已保存到本机。留空或填 0 的项目不显示进度。";
+  render();
+}
+function renderGoals(s){
+  const el=document.getElementById("goalProgress");if(!el)return;
+  const goals=readSettings().goals||{};
+  const rows=GOAL_DEFS.map(([k,label,unit])=>{
+    const p=calcGoalProgress(s[k],goals[k]);if(!p)return "";
+    return `<div class="goal ${p.status}"><div class="goal-head"><span>${label}目标</span>`+
+      `<span class="v">${fmt(p.current)} / ${fmt(p.goal)} ${unit} · ${p.pctDisplay}%</span></div>`+
+      `<div class="goal-bar"><div class="goal-fill" style="width:${p.barPct}%"></div></div>`+
+      `<div class="goal-note">${goalStatusText(p,unit)}</div></div>`;
+  }).filter(Boolean);
+  el.innerHTML=rows.length?'<h2 style="margin-top:14px">每日目标进度</h2>'+rows.join(""):"";
 }
 function photoRecognize(){
   const s=loadSettings();
@@ -464,7 +530,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="1.4.1";
+const APP_VERSION="1.5.0";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
