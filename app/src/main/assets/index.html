@@ -64,6 +64,11 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
 .modal .update-actions{padding-top:10px;background:#fff}
 .modal #updateExpandBtn{flex:0 0 auto;align-self:flex-start;margin:2px 0 4px}
 .modal #updateProgress{min-height:0}
+.weight-chart{width:100%;height:140px;margin-top:8px}
+.weight-chart polyline{fill:none;stroke:#1b7a43;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.weight-chart circle{fill:#1b7a43}
+.weight-chart .target-line{stroke:#d9534f;stroke-width:1.5;stroke-dasharray:5 4}
+.weight-chart text{font-size:11px;fill:#5a7263}
 </style>
 </head>
 <body>
@@ -81,6 +86,13 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <div class="msg" id="photoMsg"></div></div>
   <div class="card"><h2>当日记录</h2><div id="recList"></div></div>
   <div class="card"><h2>近 7 天趋势（热量 / 蛋白质）</h2><div class="bar" id="trend"></div></div>
+  <div class="card"><h2>体重趋势（近 30 天）</h2><div id="weightSummary"></div><div id="weightChart"></div>
+    <div class="two"><div><label>日期</label><input type="date" id="wDate"></div>
+    <div><label>体重（千克）</label><input type="number" step="0.1" min="0" id="wKg" placeholder="如 82.5"></div></div>
+    <div class="two"><div><label>体脂率 %（可选）</label><input type="number" step="0.1" min="0" max="100" id="wFat" placeholder="可留空"></div>
+    <div><label>目标体重（千克）</label><input type="number" step="0.1" min="0" id="wTarget" placeholder="如 82，留空不设"></div></div>
+    <div class="two"><button onclick="saveWeight()">记体重</button><button class="ghost" onclick="saveWeightTarget()">保存目标体重</button></div>
+    <div class="msg" id="weightMsg"></div><div id="weightList"></div></div>
   <div class="card"><h2>全营养当日累计</h2><div id="allNutrients"></div></div>
 </section>
 
@@ -145,7 +157,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <div class="two"><button onclick="exportJSON()">导出（复制）</button><button class="ghost" onclick="importJSON()">导入</button></div>
     <div class="msg" id="ioMsg"></div></div>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v1.5.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v1.6.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -198,7 +210,62 @@ function goalStatusText(p,unit){
   if(p.status==="met")return "✓ 已达目标";
   return "还差 "+r(p.remain)+" "+unit;
 }
-const TYPE_NAME={meal:"餐食",water:"水",coffee:"咖啡",alcohol:"酒"};
+function weightEntries(records){
+  return (records||[]).filter(r=>r&&r.type==="weight"&&isFinite(Number(r.weightKg))&&Number(r.weightKg)>0&&r.date)
+    .map(r=>({id:r.id,date:r.date,weightKg:Number(r.weightKg),
+      bodyFatPct:(r.bodyFatPct===undefined||r.bodyFatPct===null||r.bodyFatPct==="")?null:Number(r.bodyFatPct),
+      updatedAt:r.updatedAt||0}))
+    .sort((a,b)=>a.date<b.date?-1:(a.date>b.date?1:(a.updatedAt-b.updatedAt)));
+}
+function validateWeight(kg,fat){
+  const w=Number(kg);
+  if(!isFinite(w)||w<20||w>500)return "体重请填 20–500 千克之间的数字。";
+  if(fat!==undefined&&fat!==null&&String(fat).trim()!==""){
+    const f=Number(fat);
+    if(!isFinite(f)||f<=0||f>=100)return "体脂率请填 0–100 之间的数字，或留空。";
+  }
+  return "";
+}
+function calcWeightStats(records,targetKg,endDate){
+  const all=weightEntries(records);
+  const end=endDate||(all.length?all[all.length-1].date:"");
+  const upto=all.filter(e=>!end||e.date<=end);
+  const latest=upto.length?upto[upto.length-1]:null;
+  let window30=[];
+  if(end){
+    const base=new Date(end+"T12:00:00");const start=new Date(base);start.setDate(start.getDate()-29);
+    const startStr=start.getFullYear()+"-"+String(start.getMonth()+1).padStart(2,"0")+"-"+String(start.getDate()).padStart(2,"0");
+    window30=upto.filter(e=>e.date>=startStr);
+  }
+  const t=Number(targetKg);
+  const hasTarget=isFinite(t)&&t>0;
+  const first30=window30.length?window30[0]:null;
+  return {entries:upto,window30:window30,latest:latest,
+    change30:(latest&&first30&&window30.length>1)?Math.round((latest.weightKg-first30.weightKg)*100)/100:null,
+    targetKg:hasTarget?t:null,
+    diffToTarget:(latest&&hasTarget)?Math.round((latest.weightKg-t)*100)/100:null};
+}
+function weightChartSvg(window30,targetKg){
+  if(!window30||!window30.length)return '<p class="msg">还没有体重记录，记一笔就能看趋势。</p>';
+  const W=640,H=180,padL=44,padR=14,padT=16,padB=28;
+  let vals=window30.map(e=>e.weightKg);
+  const t=Number(targetKg);if(isFinite(t)&&t>0)vals=vals.concat([t]);
+  let min=Math.min(...vals),max=Math.max(...vals);
+  if(max-min<1){max+=0.5;min-=0.5}else{const m=(max-min)*0.15;max+=m;min-=m}
+  const x=i=>window30.length===1?(padL+(W-padL-padR)/2):(padL+i*(W-padL-padR)/(window30.length-1));
+  const y=v=>padT+(max-v)/(max-min)*(H-padT-padB);
+  const pts=window30.map((e,i)=>x(i).toFixed(1)+","+y(e.weightKg).toFixed(1)).join(" ");
+  const circles=window30.map((e,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(e.weightKg).toFixed(1)}" r="3.5"><title>${e.date} ${e.weightKg} 千克</title></circle>`).join("");
+  const target=(isFinite(t)&&t>0)?`<line class="target-line" x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W-padR}" y2="${y(t).toFixed(1)}"/><text x="${padL}" y="${(y(t)-4).toFixed(1)}">目标 ${t}</text>`:"";
+  const first=window30[0],last=window30[window30.length-1];
+  return `<svg class="weight-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="近30天体重趋势">`+
+    `<text x="2" y="${(y(max)+4).toFixed(1)}">${Math.round(max*10)/10}</text>`+
+    `<text x="2" y="${(y(min)+4).toFixed(1)}">${Math.round(min*10)/10}</text>`+target+
+    (window30.length>1?`<polyline points="${pts}"/>`:"")+circles+
+    `<text x="${padL}" y="${H-6}">${first.date.slice(5)}</text>`+
+    `<text x="${W-padR-34}" y="${H-6}">${last.date.slice(5)}</text></svg>`;
+}
+const TYPE_NAME={meal:"餐食",water:"水",coffee:"咖啡",alcohol:"酒",weight:"体重"};
 const LS_KEY="nutrition_records_v1", LS_SET="nutrition_settings_v1";
 let editId=null;
 
@@ -235,7 +302,7 @@ function render(){
   const grid=[["protein_g","蛋白质(克)"],["carbs_g","碳水(克)"],["fat_g","脂肪(克)"],["water_ml","水分(毫升)"],["caffeine_mg","咖啡因(毫克)"],["alcohol_drinks","酒精(杯)"]];
   document.getElementById("sumGrid").innerHTML=grid.map(([k,l])=>`<div class="stat"><b>${fmt(s[k])}</b><span>${l}</span></div>`).join("");
   renderGoals(s);
-  const day=records.filter(r=>r.date===date).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  const day=records.filter(r=>r.date===date&&r.type!=="weight").sort((a,b)=>(a.time||"").localeCompare(b.time||""));
   document.getElementById("recList").innerHTML=day.length?day.map(r=>{
     const n=r.nutrients||{};
     return `<div class="rec"><div class="t">${escapeHtml(r.name||TYPE_NAME[r.type]||"记录")}</div>
@@ -244,6 +311,7 @@ function render(){
     <button class="ghost small" onclick="copyRecordJSON(${r.id})">复制入账 JSON</button>
     <button class="danger small" onclick="deleteRecord(${r.id})">删除</button></div></div>`;
   }).join(""):'<p class="msg">这一天还没有记录。</p>';
+  renderWeight(records,date);
   document.getElementById("allNutrients").innerHTML=NUTRIENTS.map(([k,l,u])=>
     `<div class="row"><span>${l}</span><span class="v">${fmt(s[k])} ${u}</span></div>`).join("");
   // trend 7 days ending at selected date
@@ -253,6 +321,55 @@ function render(){
   document.getElementById("trend").innerHTML=days.map(d=>
     `<div class="col"><div>${fmt(d.s.kcal)}</div><div class="fill" style="height:${Math.max(2,d.s.kcal/maxK*70)}px"></div>
      <div class="fill2" style="height:${Math.max(2,d.s.protein_g/maxP*30)}px"></div><div>${d.ds.slice(5)}</div></div>`).join("");
+}
+function renderWeight(records,date){
+  const sumEl=document.getElementById("weightSummary");if(!sumEl)return;
+  const target=readSettings().weightTargetKg;
+  const st=calcWeightStats(records,target,date);
+  const tEl=document.getElementById("wTarget");
+  if(tEl&&document.activeElement!==tEl)tEl.value=(Number(target)>0?target:"");
+  const dEl=document.getElementById("wDate");
+  if(dEl&&!dEl.value)dEl.value=date;
+  if(!st.latest){sumEl.innerHTML='<p class="msg">还没有体重记录。</p>'}
+  else{
+    let txt=`<div class="row"><span>最近体重（${st.latest.date}）</span><span class="v">${fmt(st.latest.weightKg)} 千克`+
+      (st.latest.bodyFatPct!==null&&isFinite(st.latest.bodyFatPct)?` · 体脂 ${fmt(st.latest.bodyFatPct)}%`:"")+`</span></div>`;
+    if(st.change30!==null)txt+=`<div class="row"><span>近 30 天变化</span><span class="v">${st.change30>0?"+":""}${fmt(st.change30)} 千克</span></div>`;
+    if(st.diffToTarget!==null)txt+=`<div class="row"><span>距目标 ${fmt(st.targetKg)} 千克</span><span class="v">${st.diffToTarget===0?"已达目标":(st.diffToTarget>0?"还差 "+fmt(st.diffToTarget)+" 千克":"已低于目标 "+fmt(-st.diffToTarget)+" 千克")}</span></div>`;
+    sumEl.innerHTML=txt;
+  }
+  document.getElementById("weightChart").innerHTML=weightChartSvg(st.window30,st.targetKg);
+  const recent=st.entries.slice(-5).reverse();
+  document.getElementById("weightList").innerHTML=recent.map(e=>
+    `<div class="row"><span>${e.date} · ${fmt(e.weightKg)} 千克${e.bodyFatPct!==null&&isFinite(e.bodyFatPct)?" · 体脂 "+fmt(e.bodyFatPct)+"%":""}</span>`+
+    `<button class="danger small" onclick="deleteRecord(${e.id})">删除</button></div>`).join("");
+}
+function saveWeight(){
+  const date=document.getElementById("wDate").value||todayStr();
+  const kg=document.getElementById("wKg").value;
+  const fat=document.getElementById("wFat").value;
+  const err=validateWeight(kg,fat);
+  const msg=document.getElementById("weightMsg");
+  if(err){msg.textContent=err;return}
+  const records=load();
+  const existing=records.find(r=>r.type==="weight"&&r.date===date);
+  const rec={id:existing?existing.id:Date.now(),type:"weight",name:"体重",date:date,time:nowTime(),
+    nutrients:{},weightKg:Number(kg),
+    bodyFatPct:String(fat).trim()===""?null:Number(fat),updatedAt:Date.now()};
+  if(existing)records[records.indexOf(existing)]=rec;else records.push(rec);
+  store(records);
+  msg.textContent=(existing?"已更新 ":"已记录 ")+date+" 体重 "+fmt(rec.weightKg)+" 千克。";
+  document.getElementById("datePick").value=date;
+  render();
+}
+function saveWeightTarget(){
+  const v=Number(document.getElementById("wTarget").value);
+  const s=readSettings();
+  s.weightTargetKg=(isFinite(v)&&v>0)?v:0;
+  localStorage.setItem(LS_SET,JSON.stringify(s));
+  document.getElementById("weightMsg").textContent=s.weightTargetKg?
+    "目标体重已保存到本机："+fmt(s.weightTargetKg)+" 千克。":"已取消目标体重。";
+  render();
 }
 function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fieldHtml(k){
@@ -327,7 +444,7 @@ function importJSON(){
   try{
     const data=JSON.parse(t);const records=load();let added=0;
     if(Array.isArray(data)){
-      data.forEach(r=>{if(r&&typeof r==="object"){records.push({id:Date.now()+added,type:r.type||"meal",name:r.name||"导入记录",date:r.date||todayStr(),time:r.time||nowTime(),nutrients:r.nutrients||{}});added++}});
+      data.forEach(r=>{if(r&&typeof r==="object"){records.push(Object.assign({},r,{id:Date.now()+added,type:r.type||"meal",name:r.name||"导入记录",date:r.date||todayStr(),time:r.time||nowTime(),nutrients:r.nutrients||{}}));added++}});
     }else if(data&&typeof data==="object"){
       const n={};NUTRIENTS.forEach(([k])=>{if(data[k]!==undefined)n[k]=Number(data[k])});
       records.push({id:Date.now(),type:"meal",name:"导入记录",date:todayStr(),time:nowTime(),nutrients:n});added=1;
@@ -537,7 +654,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="1.5.1";
+const APP_VERSION="1.6.0";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
