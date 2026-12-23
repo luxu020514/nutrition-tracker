@@ -107,6 +107,12 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
     <p class="msg">扫食品包装条码后联网查询 Open Food Facts 公开食品库，按食用量换算预填，核对后保存；查不到会转手动填写。照片只在本机解码，不上传。</p>
     <div class="msg" id="photoMsg"></div><div class="msg" id="barcodeMsg"></div></div>
   <div class="card"><h2>常用收藏</h2><div id="favList"></div><div class="msg" id="favMsg"></div></div>
+  <div class="card"><h2>套餐模板</h2><div id="comboList"></div>
+    <label>套餐名称</label><input id="comboName" placeholder="如：常吃早餐套餐">
+    <div id="comboPickList"></div>
+    <button style="width:100%;margin-top:8px" onclick="saveComboFromPicked()">把勾选记录存为套餐</button>
+    <p class="msg">勾选看板所选日期的几条记录存成套餐（同名保存会更新原套餐），之后点「一键记套餐」整组记到所选日期、时间为当前时间。</p>
+    <div class="msg" id="comboMsg"></div></div>
   <div class="card"><h2>历史搜索与复制昨天</h2>
     <label>按名称搜索历史记录</label><input id="histQuery" placeholder="如：早餐 / 咖啡 / 米饭" oninput="renderHistorySearch()">
     <div id="histResults"><p class="msg">输入名称搜索以前记过的餐食、水、咖啡、酒，点「再记一遍」复制到看板所选日期（保留原时间）。</p></div>
@@ -242,7 +248,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v2.3.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v2.4.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -356,7 +362,7 @@ function favoriteEntries(records){
     .sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
 }
 function makeFavoriteRecord(rec,now){
-  if(!rec||!rec.name||rec.type==="weight"||rec.type==="favorite")return null;
+  if(!rec||!rec.name||rec.type==="weight"||rec.type==="favorite"||rec.type==="combo")return null;
   return {id:now,type:"favorite",baseType:rec.type||"meal",name:rec.name,
     date:"",time:"",nutrients:Object.assign({},rec.nutrients||{}),updatedAt:now};
 }
@@ -376,6 +382,52 @@ function makeRecordFromFavorite(fav,date,time,now){
   if(!fav||fav.type!=="favorite")return null;
   return {id:now,type:fav.baseType||"meal",name:fav.name,date:date,time:time,
     nutrients:Object.assign({},fav.nutrients||{}),updatedAt:now};
+}
+
+function comboEntries(records){
+  return (records||[]).filter(r=>r&&r.type==="combo"&&r.name&&Array.isArray(r.items)&&r.items.length)
+    .sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+}
+function makeComboRecord(name,items,now){
+  const nm=String(name||"").trim();
+  const list=(items||[]).filter(r=>r&&["meal","water","coffee","alcohol"].includes(r.type))
+    .map(r=>({type:r.type,name:r.name||"记录",nutrients:Object.assign({},r.nutrients||{})}));
+  if(!nm||!list.length)return null;
+  return {id:now,type:"combo",name:nm,date:"",time:"",nutrients:{},items:list,updatedAt:now};
+}
+function upsertCombo(records,name,items,now){
+  const combo=makeComboRecord(name,items,now);if(!combo)return null;
+  const list=(records||[]).slice();
+  const i=list.findIndex(r=>r.type==="combo"&&r.name===combo.name);
+  if(i>=0){combo.id=list[i].id;list[i]=combo}else list.push(combo);
+  return {records:list,combo:combo,updated:i>=0};
+}
+function comboTotals(combo){
+  const t={kcal:0,protein_g:0,water_ml:0};
+  ((combo&&combo.items)||[]).forEach(it=>{
+    const n=it.nutrients||{};
+    t.kcal+=Number(n.kcal)||0;t.protein_g+=Number(n.protein_g)||0;t.water_ml+=Number(n.water_ml)||0;
+  });
+  const r2=v=>Math.round(v*100)/100;
+  return {kcal:r2(t.kcal),protein_g:r2(t.protein_g),water_ml:r2(t.water_ml)};
+}
+function makeRecordsFromCombo(combo,date,time,existingRecords,now){
+  if(!combo||combo.type!=="combo"||!Array.isArray(combo.items)||!date)return [];
+  const taken=(existingRecords||[]).slice();const out=[];
+  combo.items.forEach(it=>{
+    if(!it||!["meal","water","coffee","alcohol"].includes(it.type))return;
+    const rec={id:uniqueId(taken.concat(out),now),type:it.type,name:it.name||"记录",
+      date:date,time:time||"",nutrients:Object.assign({},it.nutrients||{}),updatedAt:now};
+    out.push(rec);
+  });
+  return out;
+}
+function applyCombo(records,comboId,date,time,now){
+  const list=(records||[]).slice();
+  const combo=list.find(r=>r.id===comboId&&r.type==="combo");
+  if(!combo)return {records:list,created:[]};
+  const created=makeRecordsFromCombo(combo,date,time,list,now);
+  return {records:list.concat(created),created:created,combo:combo};
 }
 
 const COPYABLE_TYPES=["meal","water","coffee","alcohol"];
@@ -425,7 +477,7 @@ function calcWeeklyReport(records,endDate){
   for(let i=6;i>=0;i--){
     const ds=dateOffsetStr(end,-i);let kcal=0,protein=0,water=0,count=0;
     (records||[]).forEach(r=>{
-      if(!r||r.date!==ds||r.type==="favorite"||r.type==="weight")return;
+      if(!r||r.date!==ds||r.type==="favorite"||r.type==="weight"||r.type==="combo")return;
       const n=r.nutrients||{};count++;
       kcal+=Number(n.kcal)||0;protein+=Number(n.protein_g)||0;water+=Number(n.water_ml)||0;
     });
@@ -510,7 +562,7 @@ function shareWeeklyReport(){
   const a=document.createElement("a");a.href=weeklyReportDataUrl;a.download=name;a.click();
   document.getElementById("weeklyMsg").textContent="周报图已下载。";
 }
-const TYPE_NAME={meal:"餐食",water:"水",coffee:"咖啡",alcohol:"酒",weight:"体重",favorite:"收藏"};
+const TYPE_NAME={meal:"餐食",water:"水",coffee:"咖啡",alcohol:"酒",weight:"体重",favorite:"收藏",combo:"套餐"};
 const LS_KEY="nutrition_records_v1", LS_SET="nutrition_settings_v1";
 let editId=null;
 
@@ -526,13 +578,13 @@ function nowTime(){const d=new Date();return String(d.getHours()).padStart(2,"0"
 function fmt(v){if(v===undefined||v===null||v==="")return"0";const n=Number(v);return Number.isInteger(n)?String(n):String(Math.round(n*100)/100)}
 function sumDay(records,date){
   const s={};NUTRIENTS.forEach(([k])=>s[k]=0);
-  records.filter(r=>r.date===date&&r.type!=="favorite").forEach(r=>{NUTRIENTS.forEach(([k])=>{const v=Number((r.nutrients||{})[k]);if(!isNaN(v))s[k]+=v})});
+  records.filter(r=>r.date===date&&r.type!=="favorite"&&r.type!=="combo").forEach(r=>{NUTRIENTS.forEach(([k])=>{const v=Number((r.nutrients||{})[k]);if(!isNaN(v))s[k]+=v})});
   return s;
 }
 function calcWidgetSummary(records,goals,date){
   const g=goals||{};let kcal=0,protein=0,water=0;
   (records||[]).forEach(r=>{
-    if(!r||r.date!==date||r.type==="favorite"||r.type==="weight")return;
+    if(!r||r.date!==date||r.type==="favorite"||r.type==="weight"||r.type==="combo")return;
     const n=r.nutrients||{};
     kcal+=Number(n.kcal)||0;protein+=Number(n.protein_g)||0;water+=Number(n.water_ml)||0;
   });
@@ -585,7 +637,7 @@ function render(){
   const grid=[["protein_g","蛋白质(克)"],["carbs_g","碳水(克)"],["fat_g","脂肪(克)"],["water_ml","水分(毫升)"],["caffeine_mg","咖啡因(毫克)"],["alcohol_drinks","酒精(杯)"]];
   document.getElementById("sumGrid").innerHTML=grid.map(([k,l])=>`<div class="stat"><b>${fmt(s[k])}</b><span>${l}</span></div>`).join("");
   renderGoals(s);
-  const day=records.filter(r=>r.date===date&&r.type!=="weight"&&r.type!=="favorite").sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  const day=records.filter(r=>r.date===date&&r.type!=="weight"&&r.type!=="favorite"&&r.type!=="combo").sort((a,b)=>(a.time||"").localeCompare(b.time||""));
   document.getElementById("recList").innerHTML=day.length?day.map(r=>{
     const n=r.nutrients||{};
     return `<div class="rec"><div class="t">${escapeHtml(r.name||TYPE_NAME[r.type]||"记录")}</div>
@@ -596,6 +648,7 @@ function render(){
     <button class="danger small" onclick="deleteRecord(${r.id})">删除</button></div></div>`;
   }).join(""):'<p class="msg">这一天还没有记录。</p>';
   renderFavorites(records);
+  renderCombos(records,date);
   renderCopyYesterday(records,date);
   renderWeeklySummary(records,date);
   renderWeight(records,date);
@@ -739,6 +792,54 @@ function recordFavoriteAgain(id){
 }
 function deleteFavorite(id){
   if(!confirm("删除这个收藏？已记的记录不受影响。"))return;
+  addTombstone(id);store(load().filter(r=>r.id!==id));render();
+}
+
+function renderCombos(records,date){
+  const el=document.getElementById("comboList");if(!el)return;
+  const combos=comboEntries(records);
+  el.innerHTML=combos.length?combos.map(c=>{
+    const t=comboTotals(c);
+    return `<div class="rec"><div class="t">${escapeHtml(c.name)}</div>
+    <div class="m">${c.items.length} 项 · ${fmt(t.kcal)} 千卡 · 蛋白 ${fmt(t.protein_g)} 克 · 水 ${fmt(t.water_ml)} 毫升</div>
+    <div class="m">${c.items.map(it=>escapeHtml(it.name||TYPE_NAME[it.type]||"记录")).join("、")}</div>
+    <div class="ops"><button class="small" onclick="recordCombo(${c.id})">一键记套餐</button>
+    <button class="danger small" onclick="deleteCombo(${c.id})">删除</button></div></div>`;
+  }).join(""):'<p class="msg">还没有套餐。勾选下面所选日期的几条常吃记录，起名存成套餐，之后一键整组记。</p>';
+  const pick=document.getElementById("comboPickList");if(!pick)return;
+  const items=copyableDayRecords(records,date);
+  pick.innerHTML=items.length?('<p class="msg">'+date+' 可勾选存入套餐的记录：</p>'+items.map(r=>{
+      const n=r.nutrients||{};
+      return `<label style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--hair);color:var(--text);font-size:14px">
+      <input type="checkbox" class="comboPickCheck" value="${r.id}" style="width:auto;margin-top:3px">
+      <span><b>${escapeHtml(r.name||TYPE_NAME[r.type]||"记录")}</b> · ${r.time||""} · ${TYPE_NAME[r.type]||r.type} · ${fmt(n.kcal)} 千卡 · 蛋白 ${fmt(n.protein_g)} 克 · 水 ${fmt(n.water_ml)} 毫升</span></label>`;
+    }).join(""))
+    :'<p class="msg">'+date+' 还没有可存入套餐的餐食、水、咖啡或酒记录，先记几条再存套餐。</p>';
+}
+function saveComboFromPicked(){
+  const msg=document.getElementById("comboMsg");
+  const name=document.getElementById("comboName").value.trim();
+  if(!name){msg.textContent="先给套餐起个名称。";return}
+  const selected=[];
+  document.querySelectorAll(".comboPickCheck").forEach(b=>{if(b.checked)selected.push(Number(b.value))});
+  if(!selected.length){msg.textContent="勾选至少一条记录再存套餐。";return}
+  const records=load();
+  const items=selected.map(id=>records.find(r=>r.id===id)).filter(Boolean);
+  const res=upsertCombo(records,name,items,uniqueId(records,Date.now()));
+  if(!res){msg.textContent="勾选的记录里没有可存入套餐的餐食、水、咖啡或酒。";return}
+  store(res.records);render();
+  document.getElementById("comboName").value="";
+  document.getElementById("comboMsg").textContent=(res.updated?"已更新套餐：":"已保存套餐：")+res.combo.name+"（"+res.combo.items.length+" 项）。点「一键记套餐」即可整组记到所选日期。";
+}
+function recordCombo(id){
+  const date=document.getElementById("datePick").value||todayStr();
+  const res=applyCombo(load(),id,date,nowTime(),Date.now());
+  if(!res.created.length)return;
+  store(res.records);render();
+  document.getElementById("comboMsg").textContent="已一键记套餐："+res.combo.name+"，"+res.created.length+" 项记到 "+date+"。";
+}
+function deleteCombo(id){
+  if(!confirm("删除这个套餐模板？已记的记录不受影响。"))return;
   addTombstone(id);store(load().filter(r=>r.id!==id));render();
 }
 
@@ -1523,7 +1624,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="2.3.1";
+const APP_VERSION="2.4.0";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
