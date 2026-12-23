@@ -47,7 +47,7 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
 .datebar{display:flex;gap:8px;align-items:center;margin-bottom:14px}
 .datebar input{margin:0}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:20px}
-.modal .box{background:#fff;border-radius:16px;padding:20px;max-width:480px;width:100%;max-height:80vh;overflow:auto}
+.modal .box{background:#fff;border-radius:16px;padding:20px;max-width:480px;width:100%;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden}
 .modal.hidden{display:none!important}
 .goal{margin-top:12px}
 .goal-head{display:flex;justify-content:space-between;align-items:center;font-size:14px}
@@ -59,7 +59,11 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
 .goal-note{font-size:13px;color:#5a7263;margin-top:4px}
 .goal.over .goal-note{color:#c0392b;font-weight:700}
 .goal.met .goal-note{color:#1b7a43;font-weight:600}
-.modal .notes{font-size:14px;color:#3d5546;white-space:pre-wrap;margin:10px 0;line-height:1.5}
+.modal .notes{font-size:14px;color:#3d5546;white-space:pre-wrap;margin:10px 0;line-height:1.5;overflow-y:auto;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch}
+.modal .update-head,.modal .update-actions{flex:0 0 auto}
+.modal .update-actions{padding-top:10px;background:#fff}
+.modal #updateExpandBtn{flex:0 0 auto;align-self:flex-start;margin:2px 0 4px}
+.modal #updateProgress{min-height:0}
 </style>
 </head>
 <body>
@@ -141,18 +145,21 @@ details summary{cursor:pointer;color:#1b7a43;font-size:14px;padding:6px 0}
     <div class="two"><button onclick="exportJSON()">导出（复制）</button><button class="ghost" onclick="importJSON()">导入</button></div>
     <div class="msg" id="ioMsg"></div></div>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v1.5.0</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v1.5.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
 </section>
 </main>
 <div id="updateModal" class="modal hidden" onclick="if(event.target===this)closeUpdateModal(true)"><div class="box">
-  <h2 id="updateTitle">发现新版本</h2>
+  <h2 class="update-head" id="updateTitle">发现新版本</h2>
   <div class="notes" id="updateNotes"></div>
-  <div class="msg" id="updateProgress"></div>
-  <button id="updateDownloadBtn" style="width:100%" onclick="startUpdateDownload()">下载并安装</button>
-  <button class="ghost" style="width:100%;margin-top:8px" onclick="closeUpdateModal(true)">稍后再说</button>
+  <button id="updateExpandBtn" class="ghost small hidden" onclick="toggleUpdateNotes()">展开全部说明</button>
+  <div class="update-actions">
+    <div class="msg" id="updateProgress"></div>
+    <button id="updateDownloadBtn" style="width:100%" onclick="startUpdateDownload()">下载并安装</button>
+    <button class="ghost" style="width:100%;margin-top:8px" onclick="closeUpdateModal(true)">稍后再说</button>
+  </div>
 </div></div>
 <nav>
   <button id="nav-board" class="on" onclick="showTab('board')">看板</button>
@@ -530,7 +537,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="1.5.0";
+const APP_VERSION="1.5.1";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";
@@ -557,8 +564,31 @@ function pickApkAsset(assets){
 function summarizeNotes(body){
   let s=String(body||"").replace(/^#+\s*/gm,"").replace(/\*\*/g,"")
     .replace(/`([^`]*)`/g,"$1").replace(/\n{3,}/g,"\n\n").trim();
-  if(s.length>600)s=s.slice(0,600)+"…";
   return s||"（本次更新说明见 GitHub Release 页面）";
+}
+function previewNotes(text,maxLines,maxChars){
+  const lines=String(text||"").split("\n");
+  let out=lines.slice(0,maxLines||6).join("\n");
+  const limit=maxChars||260;
+  if(out.length>limit)out=out.slice(0,limit).trimEnd();
+  const truncated=out.length<String(text||"").length;
+  return {text:truncated?out+"…":out,truncated:truncated};
+}
+let updateNotesFull="",updateNotesExpanded=false;
+function renderUpdateNotes(){
+  const notes=document.getElementById("updateNotes");
+  const btn=document.getElementById("updateExpandBtn");
+  const preview=previewNotes(updateNotesFull,6,260);
+  notes.textContent=updateNotesExpanded?updateNotesFull:preview.text;
+  notes.scrollTop=0;
+  if(btn){
+    btn.classList.toggle("hidden",!preview.truncated);
+    btn.textContent=updateNotesExpanded?"收起说明":"展开全部说明";
+  }
+}
+function toggleUpdateNotes(){
+  updateNotesExpanded=!updateNotesExpanded;
+  renderUpdateNotes();
 }
 function updateMsg(t){const el=document.getElementById("updateMsg");if(el)el.textContent=t}
 function shouldShowUpdate(manual,tag,dismissedTag,dismissedDate,today){
@@ -575,7 +605,7 @@ function closeUpdateModal(snooze){
 function showUpdateModal(rel,asset){
   pendingUpdate={tag:rel.tag_name,url:asset.browser_download_url,name:asset.name};
   document.getElementById("updateTitle").textContent="发现新版本 "+rel.tag_name;
-  document.getElementById("updateNotes").textContent=summarizeNotes(rel.body);
+  updateNotesFull=summarizeNotes(rel.body);updateNotesExpanded=false;renderUpdateNotes();
   document.getElementById("updateProgress").textContent="";
   document.getElementById("updateDownloadBtn").disabled=false;
   document.getElementById("updateModal").classList.remove("hidden");

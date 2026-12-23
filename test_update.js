@@ -19,6 +19,7 @@ eval(extract("parseVersion"));
 eval(extract("compareVersion"));
 eval(extract("pickApkAsset"));
 eval(extract("summarizeNotes"));
+eval(extract("previewNotes"));
 
 // 版本比对
 assert.strictEqual(compareVersion("v1.4.0", "1.4.0"), 0);
@@ -52,7 +53,14 @@ assert.strictEqual(compareVersion(relSame.tag_name, "1.4.1"), 0);
 assert.strictEqual(pickApkAsset([{ name: "x.zip", browser_download_url: "u" }]), null);
 assert.strictEqual(pickApkAsset(null), null);
 assert(summarizeNotes("").includes("GitHub"));
-assert(summarizeNotes("x".repeat(1000)).length <= 601);
+assert.strictEqual(summarizeNotes("x".repeat(1000)).length, 1000);
+const longPreview=previewNotes(Array.from({length:30},(_,i)=>"第"+(i+1)+"行说明内容").join("\n"),6,260);
+assert.strictEqual(longPreview.truncated,true);
+assert(longPreview.text.split("\n").length<=6 && longPreview.text.endsWith("…"));
+const shortPreview=previewNotes("只有一行",6,260);
+assert.deepStrictEqual(shortPreview,{text:"只有一行",truncated:false});
+const charPreview=previewNotes("x".repeat(1000),6,260);
+assert(charPreview.truncated && charPreview.text.length<=261);
 console.log("mock same/no-apk ok");
 
 
@@ -60,6 +68,16 @@ console.log("mock same/no-apk ok");
 assert(/\.modal\.hidden\{display:none!important\}/.test(html), "modal.hidden override missing");
 assert(html.indexOf(".modal.hidden") > html.indexOf(".modal{"), "modal.hidden must come after .modal");
 console.log("modal hidden css ok");
+
+// v1.5.1 回归：弹窗限高、说明滚动、按钮固定底部、摘要可展开
+assert(/\.modal \.box\{[^}]*max-height:calc\(100dvh - 32px\)[^}]*display:flex[^}]*flex-direction:column[^}]*overflow:hidden/.test(html),"modal box must be height-limited flex column");
+assert(/\.modal \.notes\{[^}]*overflow-y:auto[^}]*min-height:0[^}]*flex:1 1 auto/.test(html),"notes must scroll within modal");
+assert(/\.modal \.update-actions\{flex:0 0 auto/.test(html),"actions must stay fixed at modal bottom");
+assert(html.indexOf('id="updateNotes"') < html.indexOf('class="update-actions"'),"actions must follow scrollable notes");
+assert(html.indexOf('class="update-actions"') < html.indexOf('id="updateDownloadBtn"'),"download button inside fixed actions");
+assert(html.indexOf('id="updateDownloadBtn"') < html.indexOf("稍后再说"),"snooze button inside fixed actions");
+for(const x of ["updateExpandBtn","toggleUpdateNotes()","展开全部说明","previewNotes(updateNotesFull,6,260)"]) assert(html.includes(x),"missing expand wiring "+x);
+console.log("modal layout css ok");
 
 // 稍后再说：同一版本当天静默不弹，手动可弹，新版本/新一天可弹
 eval(extract("shouldShowUpdate"));
