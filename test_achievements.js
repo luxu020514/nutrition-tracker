@@ -1,4 +1,4 @@
-// v2.8.1 连续记录成就测试：连续/累计纯函数 + 成就解锁 + DOM mock 渲染 + 接线
+// v2.8.2 连续记录成就测试：连续/累计纯函数 + 成就解锁 + DOM mock 渲染 + 接线
 const fs=require("fs"),assert=require("assert");
 const html=fs.readFileSync(__dirname+"/app/src/main/assets/index.html","utf8");
 const manifest=fs.readFileSync(__dirname+"/app/src/main/AndroidManifest.xml","utf8");
@@ -67,7 +67,7 @@ console.log("dom ok");
 for(const s of ["连续记录成就","achievementSummary","renderAchievements(records)",
   "今天还没记时，连续天数先保留到昨天","成就由本机记录实时推导","badge-grid"])
   assert(html.includes(s),"missing "+s);
-assert(html.includes('const APP_VERSION="2.8.1"'));assert(html.includes("v2.8.1"));
-assert(manifest.includes('android:versionCode="25"'));
-assert(manifest.includes('android:versionName="2.8.1"'));
+assert(html.includes('const APP_VERSION="2.8.2"'));assert(html.includes("v2.8.2"));
+assert(manifest.includes('android:versionCode="26"'));
+assert(manifest.includes('android:versionName="2.8.2"'));
 console.log("wiring ok");console.log("ALL PASS");

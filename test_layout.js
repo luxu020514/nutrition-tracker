@@ -1,4 +1,4 @@
-// v2.8.1 首页瘦身测试：看板只留概览+快速记录，功能分开到「功能」页签目录
+// v2.8.2 首页瘦身测试：看板只留概览+快速记录，功能分开到「功能」页签目录
 const fs=require("fs"),assert=require("assert");
 const html=fs.readFileSync(__dirname+"/app/src/main/assets/index.html","utf8");
 const manifest=fs.readFileSync(__dirname+"/app/src/main/AndroidManifest.xml","utf8");
@@ -49,7 +49,7 @@ for(const [page,marks] of Object.entries(pages)){
 console.log("features ok");
 
 // 底部导航四页签顺序：看板 记录 功能 设置
-const nav=html.match(/<nav>([\s\S]*?)<\/nav>/)[1];
+const nav=html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/)[1];
 const order=["nav-board","nav-form","nav-features","nav-settings"].map(id=>nav.indexOf(id));
 assert(order.every(i=>i>=0)&&order[0]<order[1]&&order[1]<order[2]&&order[2]<order[3],"nav order");
 assert(nav.includes("showTab('features')")&&nav.includes(">功能</button>"));
@@ -66,7 +66,7 @@ const els={};
 function el(id){
   if(!els[id]){const set=new Set(id.startsWith("tab-")&&id!=="tab-board"?["hidden"]:[]);
     els[id]={id,value:"",innerHTML:"",textContent:"",
-      classList:{add:c=>set.add(c),remove:c=>set.delete(c),
+      setAttribute(){},removeAttribute(){},classList:{add:c=>set.add(c),remove:c=>set.delete(c),
         toggle:(c,f)=>{f?set.add(c):set.delete(c)},contains:c=>set.has(c)}}}
   return els[id];
 }
@@ -97,7 +97,7 @@ assert(el("nav-board").classList.contains("on"));
 assert(renders>=3,"render called on tab switches");
 console.log("dom ok");
 
-assert(html.includes('const APP_VERSION="2.8.1"'));assert(html.includes("v2.8.1"));
-assert(manifest.includes('android:versionCode="25"'));
-assert(manifest.includes('android:versionName="2.8.1"'));
+assert(html.includes('const APP_VERSION="2.8.2"'));assert(html.includes("v2.8.2"));
+assert(manifest.includes('android:versionCode="26"'));
+assert(manifest.includes('android:versionName="2.8.2"'));
 console.log("wiring ok");console.log("ALL PASS");

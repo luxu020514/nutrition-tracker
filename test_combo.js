@@ -157,9 +157,9 @@ for (const s of ["套餐模板", "comboList", "comboName", "comboPickCheck",
                  "renderCombos(records,date)", "一键记套餐"]) {
   assert(html.includes(s), "missing wiring " + s);
 }
-assert(html.includes('const APP_VERSION="2.8.1"'), "APP_VERSION 2.8.1");
-assert(html.includes("v2.8.1"), "version label 2.8.1");
-assert(manifest.includes('android:versionCode="25"'), "versionCode 25");
-assert(manifest.includes('android:versionName="2.8.1"'), "versionName 2.8.1");
+assert(html.includes('const APP_VERSION="2.8.2"'), "APP_VERSION 2.8.2");
+assert(html.includes("v2.8.2"), "version label 2.8.2");
+assert(manifest.includes('android:versionCode="26"'), "versionCode 26");
+assert(manifest.includes('android:versionName="2.8.2"'), "versionName 2.8.2");
 console.log("wiring ok");
 console.log("ALL PASS");

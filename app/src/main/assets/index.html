@@ -2,52 +2,52 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>营养记录</title>
 <style>
-:root{--text:#12291a;--muted:#4d6a58;--accent:#14804a;--accent2:#2fa35c;--glass:rgba(255,255,255,.55);--glass-strong:rgba(255,255,255,.72);--glass-soft:rgba(255,255,255,.38);--border:rgba(255,255,255,.65);--hair:rgba(20,80,50,.12);--danger:#c0392b;--danger-bg:rgba(253,236,236,.7);--shadow:0 8px 32px rgba(18,70,45,.14);--input:rgba(255,255,255,.65)}
-@media (prefers-color-scheme:dark){:root{--text:#eaf6ee;--muted:#a9c4b2;--accent:#4cc983;--accent2:#35b26b;--glass:rgba(28,44,36,.55);--glass-strong:rgba(30,48,39,.75);--glass-soft:rgba(255,255,255,.08);--border:rgba(255,255,255,.18);--hair:rgba(255,255,255,.12);--danger:#ff8a7a;--danger-bg:rgba(120,40,35,.45);--shadow:0 8px 32px rgba(0,0,0,.4);--input:rgba(255,255,255,.1)}}
+:root{--text:#12291a;--muted:#3d5a49;--accent:#0f6b3d;--accent2:#14804a;--glass:rgba(255,255,255,.82);--glass-strong:rgba(255,255,255,.78);--glass-soft:rgba(255,255,255,.62);--border:rgba(20,80,50,.18);--hair:rgba(20,80,50,.16);--danger:#c0392b;--danger-bg:rgba(253,236,236,.7);--shadow:0 8px 32px rgba(18,70,45,.14);--input:rgba(255,255,255,.65)}
+@media (prefers-color-scheme:dark){:root{--text:#eaf6ee;--muted:#a9c4b2;--accent:#4cc983;--accent2:#35b26b;--glass:rgba(28,44,36,.88);--glass-strong:rgba(30,48,39,.82);--glass-soft:rgba(255,255,255,.12);--border:rgba(255,255,255,.24);--hair:rgba(255,255,255,.12);--danger:#ff8a7a;--danger-bg:rgba(120,40,35,.45);--shadow:0 8px 32px rgba(0,0,0,.4);--input:rgba(255,255,255,.1)}}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);padding-bottom:96px;min-height:100vh;background:linear-gradient(160deg,#cdeedd 0%,#e8f6ee 38%,#d7ecff 72%,#f3e8ff 100%)}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);padding-bottom:calc(96px + env(safe-area-inset-bottom));min-height:100vh;background:linear-gradient(160deg,#cdeedd 0%,#e8f6ee 38%,#d7ecff 72%,#f3e8ff 100%)}
 @media (prefers-color-scheme:dark){body{background:linear-gradient(160deg,#0b2418 0%,#10291e 40%,#0e2136 75%,#1d1836 100%)}}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(420px 320px at 12% 8%,rgba(64,199,132,.35),transparent 70%),radial-gradient(460px 340px at 92% 22%,rgba(80,160,255,.3),transparent 70%),radial-gradient(520px 420px at 50% 96%,rgba(255,190,90,.28),transparent 70%)}
 header{position:sticky;top:10px;z-index:5;margin:10px 14px 4px;padding:16px 20px;border-radius:24px;color:var(--text);background:var(--glass);border:1px solid var(--border);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.5);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%)}
-header h1{font-size:22px;letter-spacing:.5px}
+header h1{font-size:24px;font-weight:700;letter-spacing:.5px}
 header p{font-size:13px;color:var(--muted);margin-top:2px}
 main{padding:10px 14px 14px;max-width:720px;margin:0 auto}
-.card{background:var(--glass);border:1px solid var(--border);border-radius:24px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.45);-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%)}
+.card{background:var(--glass);border:1px solid var(--border);border-radius:24px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.45)}
 .big{font-size:46px;font-weight:800;color:var(--accent);letter-spacing:-.5px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .stat{background:var(--glass-soft);border:1px solid var(--border);border-radius:18px;padding:12px 8px;text-align:center}
 .stat b{display:block;font-size:18px}
-.stat span{font-size:12px;color:var(--muted)}
-h2{font-size:16px;margin-bottom:10px}
+.stat span{font-size:13px;color:var(--muted)}
+h2{font-size:17px;font-weight:700;margin-bottom:10px}
 .row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--hair);font-size:14px}
 .row:last-child{border-bottom:none}
 .row .v{font-weight:600}
-button{border:1px solid var(--border);border-radius:16px;padding:12px 14px;font-size:15px;cursor:pointer;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;box-shadow:0 4px 16px rgba(20,128,74,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+button{min-height:44px;border:1px solid var(--border);border-radius:16px;padding:12px 14px;font-size:15px;font-weight:600;cursor:pointer;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;box-shadow:0 4px 16px rgba(20,128,74,.3),inset 0 1px 0 rgba(255,255,255,.35)}
 button:active{transform:scale(.98)}
 button.ghost{background:var(--glass-soft);color:var(--accent);box-shadow:none}
 button.danger{background:var(--danger-bg);color:var(--danger);box-shadow:none}
-button.small{padding:7px 12px;font-size:13px;border-radius:999px}
+button.small{min-height:44px;padding:10px 14px;font-size:14px;border-radius:999px}
 .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .quick button{padding:16px 4px;border-radius:20px}
-input,select,textarea{width:100%;padding:11px;border:1px solid var(--border);border-radius:14px;font-size:15px;margin:4px 0 12px;background:var(--input);color:var(--text)}
+input,select,textarea{width:100%;min-height:44px;padding:11px;border:1px solid var(--border);border-radius:14px;font-size:15px;margin:4px 0 12px;background:var(--input);color:var(--text)}
 label{font-size:13px;color:var(--muted)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rec{background:var(--glass-soft);border:1px solid var(--border);border-radius:18px;padding:12px;margin-bottom:10px}
 .rec .t{font-weight:700}
 .rec .m{font-size:13px;color:var(--muted);margin:3px 0 8px}
 .rec .ops{display:flex;gap:8px;flex-wrap:wrap}
-nav{position:fixed;bottom:12px;left:14px;right:14px;max-width:692px;margin:0 auto;display:flex;z-index:5;border-radius:999px;background:var(--glass-strong);border:1px solid var(--border);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.5);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);padding:5px}
-nav button{flex:1;background:none;border:none;box-shadow:none;color:var(--muted);border-radius:999px;padding:11px 0;font-size:14px}
+nav{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:14px;right:14px;max-width:692px;margin:0 auto;display:flex;z-index:5;border-radius:999px;background:var(--glass-strong);border:1px solid var(--border);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.5);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);padding:5px}
+nav button{flex:1;min-height:48px;background:none;border:none;box-shadow:none;color:var(--muted);border-radius:999px;padding:12px 0;font-size:15px}
 nav button.on{color:#fff;font-weight:700;background:linear-gradient(135deg,var(--accent2),var(--accent));box-shadow:0 4px 14px rgba(20,128,74,.35)}
 .hidden{display:none}
 .bar{height:120px;display:flex;align-items:flex-end;gap:8px;margin-top:10px}
-.bar .col{flex:1;text-align:center;font-size:11px;color:var(--muted)}
+.bar .col{flex:1;text-align:center;font-size:12px;color:var(--muted)}
 .bar .fill{background:linear-gradient(180deg,#57d68f,var(--accent));border-radius:8px 8px 4px 4px;margin:0 auto;width:70%}
 .bar .fill2{background:linear-gradient(180deg,#ffd08a,#f2a63a);border-radius:8px 8px 4px 4px;margin:2px auto 0;width:70%}
-details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
+details summary{cursor:pointer;color:var(--accent);font-size:15px;font-weight:600;padding:12px 0;min-height:44px}
 .msg{font-size:13px;color:var(--muted);margin-top:8px;white-space:pre-wrap}
 .datebar{display:flex;gap:8px;align-items:center;margin-bottom:14px}
 .datebar input{margin:0}
@@ -79,7 +79,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;padding:6px 0}
 .fav .t{font-weight:700}
 .fav .m{font-size:13px;color:var(--muted);margin:3px 0 8px}
 .fav .ops{display:flex;gap:8px;flex-wrap:wrap}
-.menu-item{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:none;color:var(--text);border:none;border-bottom:1px solid var(--hair);border-radius:0;padding:16px 4px;box-shadow:none}
+ .menu-item{min-height:56px;width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:none;color:var(--text);border:none;border-bottom:1px solid var(--hair);border-radius:0;padding:16px 4px;box-shadow:none}
 .menu-item:last-child{border-bottom:none}
 .menu-item .t{font-size:16px;font-weight:600;display:block}
 .menu-item .d{font-size:13px;color:var(--muted);display:block;margin-top:3px;font-weight:400}
@@ -91,13 +91,18 @@ details.quick-more{margin-top:10px}
 details.quick-more summary{padding:8px 2px}
 .weekly-img{width:100%;border-radius:18px;border:1px solid var(--border);margin-top:10px;display:block}
 .badge-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.badge{background:var(--glass-soft);border:1px solid var(--border);border-radius:18px;padding:12px;opacity:.55}
+.badge{background:var(--glass-soft);border:1px solid var(--border);border-radius:18px;padding:12px}
 .badge.on{opacity:1;border-color:var(--accent2);box-shadow:0 4px 16px rgba(20,128,74,.18)}
 .badge .ic{font-size:26px}
 .badge .t{font-weight:700;margin-top:4px}
-.badge .m{font-size:12px;color:var(--muted);margin-top:2px}
-.badge .st{font-size:12px;font-weight:700;color:var(--accent);margin-top:6px}
-.badge:not(.on) .st{color:var(--muted)}
+.badge .m{font-size:13px;color:var(--muted);margin-top:2px}
+.badge .st{font-size:13px;font-weight:700;color:var(--accent);margin-top:6px}
+.badge:not(.on){border-style:dashed}.badge:not(.on) .ic{filter:grayscale(1);opacity:.6}.badge:not(.on) .st{color:var(--muted)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}button:active{transform:none}}
+@media (prefers-reduced-transparency:reduce){header,nav,.modal .box{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--glass)}body::before{display:none}}
+@media (prefers-contrast:more){:root{--muted:#234233;--border:rgba(20,80,50,.45);--hair:rgba(20,80,50,.35);--glass:rgba(255,255,255,.96);--glass-strong:rgba(255,255,255,.96)}}
+@media (prefers-color-scheme:dark) and (prefers-contrast:more){:root{--muted:#d3e8da;--border:rgba(255,255,255,.5);--glass:rgba(20,34,27,.97);--glass-strong:rgba(20,34,27,.97)}}
 </style>
 </head>
 <body>
@@ -314,7 +319,7 @@ details.quick-more summary{padding:8px 2px}
   <div id="settingsPage-about" class="settings-page hidden">
     <button class="ghost small settings-back" onclick="closeSettingsPage()">‹ 返回设置</button>
   <div class="card"><h2>关于与更新</h2>
-    <p class="msg">当前版本：<b id="curVersion">v2.8.1</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
+    <p class="msg">当前版本：<b id="curVersion">v2.8.2</b>。数据保存在本机，离线可用。营养数值是估算，不构成医疗建议。</p>
     <p class="msg">检查更新会访问 GitHub 查询最新正式版；有新版时可在 App 内下载 APK 并拉起系统安装，覆盖安装保留记录与设置。启动时每天最多自动检查一次，网络失败不会打扰。</p>
     <button style="width:100%;margin-top:8px" onclick="checkUpdate(true)">检查更新</button>
     <div class="msg" id="updateMsg"></div></div>
@@ -331,8 +336,8 @@ details.quick-more summary{padding:8px 2px}
     <button class="ghost" style="width:100%;margin-top:8px" onclick="closeUpdateModal(true)">稍后再说</button>
   </div>
 </div></div>
-<nav>
-  <button id="nav-board" class="on" onclick="showTab('board')">看板</button>
+<nav aria-label="主导航">
+  <button id="nav-board" class="on" aria-current="page" onclick="showTab('board')">看板</button>
   <button id="nav-form" onclick="openForm('meal')">记录</button>
   <button id="nav-features" onclick="showTab('features')">功能</button>
   <button id="nav-settings" onclick="showTab('settings')">设置</button>
@@ -838,7 +843,7 @@ function pushWidget(){
 function showTab(t){
   ["board","form","features","settings"].forEach(x=>{
     document.getElementById("tab-"+x).classList.toggle("hidden",x!==t);
-    const nav=document.getElementById("nav-"+x);if(nav)nav.classList.toggle("on",x===t);
+    const nav=document.getElementById("nav-"+x);if(nav){nav.classList.toggle("on",x===t);if(x===t)nav.setAttribute("aria-current","page");else nav.removeAttribute("aria-current");}
   });
   if(t==="board")render();
   if(t==="features"){closeFeaturesPage();render()}
@@ -2022,7 +2027,7 @@ async function acctSyncImpl(manual){
 
 
 // ---- 检查更新（GitHub Releases）----
-const APP_VERSION="2.8.1";
+const APP_VERSION="2.8.2";
 const UPDATE_API="https://api.github.com/repos/luxu020514/nutrition-tracker/releases/latest";
 const LS_UPDATE_CHECK="nutrition_update_check_v1";
 const LS_UPDATE_DISMISS="nutrition_update_dismiss_v1";

@@ -17,7 +17,7 @@ let c = normalizeReminderConfig(null);
 assert.deepStrictEqual(c, { waterOn: false, waterIntervalMin: 60, waterStart: "08:00",
   waterEnd: "22:00", mealOn: false, breakfast: "08:00", lunch: "12:00", dinner: "18:30" });
 c = normalizeReminderConfig({ waterOn: 1, waterIntervalMin: 45, waterStart: "9:00",
-  waterEnd: "08:00", mealOn: true, breakfast: "bad", lunch: "25:99", dinner: "19:15" });
+  waterEnd: "08:00", mealOn: true, breakfast: "bad", lunch: "26:99", dinner: "19:15" });
 assert.strictEqual(c.waterOn, true);
 assert.strictEqual(c.waterIntervalMin, 60); // 非法间隔回落 60
 assert.strictEqual(c.waterStart, "09:00");
@@ -70,14 +70,14 @@ for (const call of ["AndroidBridge.saveReminders", "AndroidBridge.getReminderSta
   assert(script.includes(call), "bridge " + call);
 }
 assert(script.includes('const SETTINGS_PAGES=["sync","ai","goals","reminders","data","about"];'));
-assert(html.includes('const APP_VERSION="2.8.1"'), "APP_VERSION 2.8.1");
-assert(html.includes("v2.8.1"), "version label 2.8.1");
+assert(html.includes('const APP_VERSION="2.8.2"'), "APP_VERSION 2.8.2");
+assert(html.includes("v2.8.2"), "version label 2.8.2");
 console.log("page wiring ok");
 
 // 原生接线：权限、Receiver、调度与通知
 const manifest = fs.readFileSync(__dirname + "/app/src/main/AndroidManifest.xml", "utf8");
-assert(manifest.includes('android:versionCode="25"'));
-assert(manifest.includes('android:versionName="2.8.1"'));
+assert(manifest.includes('android:versionCode="26"'));
+assert(manifest.includes('android:versionName="2.8.2"'));
 for (const perm of ["POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "SCHEDULE_EXACT_ALARM"]) {
   assert(manifest.includes("android.permission." + perm), "perm " + perm);
 }

@@ -137,6 +137,6 @@ for (const s of ["goalKcal", "goalProtein", "goalWater", "saveGoals()",
 }
 // 同步载荷不应包含 goals（records/deleted 之外不带目标）
 assert(!/records:load\(\),deleted:loadTomb\(\),goals/.test(html), "goals leaked into sync payload");
-assert(html.includes('const APP_VERSION="2.8.1"'), "APP_VERSION not 2.8.1");
+assert(html.includes('const APP_VERSION="2.8.2"'), "APP_VERSION not 2.8.2");
 console.log("wiring ok");
 console.log("ALL PASS");
